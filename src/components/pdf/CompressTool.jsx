@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { pdfjsLib, configurePdfWorker } from '../../utils/pdfWorker';
 import { jsPDF } from 'jspdf';
-import { FileDown, CheckCircle, AlertCircle, Loader, ShieldCheck } from 'lucide-react';
+import { FileDown, CheckCircle, AlertCircle, Loader, ShieldCheck, ArrowRight, Download } from 'lucide-react';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
 function isPdfFile(f) {
@@ -9,17 +10,25 @@ function isPdfFile(f) {
 }
 
 export default function CompressTool() {
-  const { consumeTransferredFiles } = useFileTransfer();
+  const navigate = useNavigate();
+  const { consumeTransferredFiles, setTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [compressionLevel, setCompressionLevel] = useState('recommended'); // 'low' | 'recommended' | 'high'
   const [status, setStatus] = useState({ type: null, message: '' });
-  const [resultSize, setResultSize] = useState(null);
+  const [resultInfo, setResultInfo] = useState(null); // { url, blob, name, size }
   const [isDragOver, setIsDragOver] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (resultInfo?.url) URL.revokeObjectURL(resultInfo.url);
+    };
+  }, [resultInfo]);
 
   const selectFile = (uploaded) => {
     if (isPdfFile(uploaded)) {
+      if (resultInfo?.url) URL.revokeObjectURL(resultInfo.url);
       setFile(uploaded);
-      setResultSize(null);
+      setResultInfo(null);
       setStatus({ type: null, message: '' });
     } else if (uploaded) {
       setStatus({ type: 'error', message: 'Please upload a valid, non-empty PDF (.pdf) file.' });
@@ -101,22 +110,35 @@ export default function CompressTool() {
 
       setStatus({ type: 'loading', message: 'Optimizing and saving compressed file...' });
       const compressedPdfBlob = doc.output('blob');
-      setResultSize(compressedPdfBlob.size);
-
+      const outName = `compressed_${file.name}`;
+      if (resultInfo?.url) URL.revokeObjectURL(resultInfo.url);
       const url = URL.createObjectURL(compressedPdfBlob);
+
+      setResultInfo({
+        url,
+        blob: compressedPdfBlob,
+        name: outName,
+        size: compressedPdfBlob.size,
+      });
+
       const link = document.createElement('a');
       link.href = url;
-      link.download = `compressed_${file.name}`;
+      link.download = outName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
 
       setStatus({ type: 'success', message: 'PDF compression complete! File downloaded.' });
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', message: `Error compressing PDF: ${err.message}` });
     }
+  };
+
+  const chainOutputTo = (targetPath) => {
+    if (!resultInfo?.blob) return;
+    setTransferredFiles([new File([resultInfo.blob], resultInfo.name, { type: 'application/pdf' })]);
+    navigate(targetPath);
   };
 
   return (
@@ -176,9 +198,9 @@ export default function CompressTool() {
             <p className="text-sm font-bold text-white truncate max-w-md">{file.name}</p>
             <div className="flex flex-wrap items-center gap-3 mt-1">
               <span className="text-xs text-muted-foreground">Original: {(file.size / 1024 / 1024).toFixed(2)} MB</span>
-              {resultSize && (
+              {resultInfo && (
                 <span className="text-xs text-emerald-400 font-bold">
-                  Compressed: {(resultSize / 1024 / 1024).toFixed(2)} MB ({Math.max(0, Math.round((1 - resultSize / file.size) * 100))}% saved)
+                  Compressed: {(resultInfo.size / 1024 / 1024).toFixed(2)} MB ({Math.max(0, Math.round((1 - resultInfo.size / file.size) * 100))}% saved)
                 </span>
               )}
             </div>
@@ -186,8 +208,9 @@ export default function CompressTool() {
           <button
             type="button"
             onClick={() => {
+              if (resultInfo?.url) URL.revokeObjectURL(resultInfo.url);
               setFile(null);
-              setResultSize(null);
+              setResultInfo(null);
               setStatus({ type: null, message: '' });
             }}
             className="text-xs text-red-400 hover:underline font-medium shrink-0"
@@ -224,12 +247,40 @@ export default function CompressTool() {
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10">
+            {resultInfo && (
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={resultInfo.url}
+                  download={resultInfo.name}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                >
+                  <Download className="w-4 h-4" /> Download Again
+                </a>
+                <button
+                  type="button"
+                  onClick={() => chainOutputTo('/split-pdf/')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-semibold transition-colors"
+                >
+                  <span>Extract Pages</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-primary" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => chainOutputTo('/watermark-pdf/')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-semibold transition-colors"
+                >
+                  <span>Add Watermark</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-primary" />
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handleCompress}
               disabled={status.type === 'loading'}
-              className="flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/25 cursor-pointer text-sm"
+              className="flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/25 cursor-pointer text-sm ml-auto"
             >
               <FileDown className="w-4 h-4" />
               <span>Compress PDF</span>

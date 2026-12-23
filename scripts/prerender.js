@@ -35,12 +35,16 @@ if (fs.existsSync(toolFaqsPath)) {
 
 // ─── Schema Helpers ───────────────────────────────────────────────────────────
 
-function softwareApp(name, description, features = []) {
+function softwareApp(name, description, features = [], urlPath = '') {
+  const fullUrl = urlPath ? `${SITE_URL}${urlPath.endsWith('/') ? urlPath : `${urlPath}/`}` : SITE_URL;
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name,
     description,
+    url: fullUrl,
+    screenshot: DEFAULT_IMAGE,
+    browserRequirements: 'Requires JavaScript enabled in modern desktop or mobile browser',
     operatingSystem: 'Web',
     applicationCategory: 'UtilityApplication',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -200,6 +204,7 @@ const BASE_ROUTES = [
         '@context': 'https://schema.org',
         '@type': 'Organization',
         name: 'PdfNest',
+        alternateName: ['PdfNest', 'PDF Nest'],
         url: SITE_URL,
         logo: DEFAULT_IMAGE,
         sameAs: ['https://github.com/sayedulmorsalin'],
@@ -230,9 +235,9 @@ const BASE_ROUTES = [
   },
   {
     path: '/merge-pdf',
-    title: 'Merge PDF Online Free — Combine PDF Files Instantly (No Limits)',
+    title: 'Merge PDF Online Free — Combine PDFs Fast (No Watermarks)',
     description:
-      'Merge multiple PDF files into one document for free. No watermarks, no file limits, no registration. Fast, secure, browser-based PDF merger.',
+      'Merge and reorder multiple PDF files into one document free. No watermarks, no file caps, and 100% browser-based privacy.',
     keywords: 'merge pdf, merge pdf online, combine pdf, merge pdf free, combine pdf files, pdf merger online',
     heading: 'Merge PDF Online — Combine Files for Free',
     content:
@@ -245,15 +250,15 @@ const BASE_ROUTES = [
         'Browser-based processing',
         'No watermarks',
         'Free unlimited use',
-      ]),
+      ], '/merge-pdf/'),
       breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Merge PDF']]),
     ],
   },
   {
     path: '/compress-pdf',
-    title: 'Compress PDF Online Free — Reduce PDF File Size Without Losing Quality',
+    title: 'Compress PDF Online Free — Shrink PDF Under 25MB/5MB',
     description:
-      'Compress PDF files online for free. Reduce PDF file size up to 80% without losing text or image quality. No watermarks, no registration, 100% browser-based.',
+      'Compress PDF files online free by up to 80% without blurry text. No watermarks, no file uploads, 100% browser-based privacy.',
     keywords:
       'compress pdf, reduce pdf size, compress pdf online, pdf compressor, shrink pdf, compress pdf free, reduce pdf file size',
     heading: 'Compress PDF Online — Reduce File Size for Free',
@@ -267,15 +272,15 @@ const BASE_ROUTES = [
         'Browser-based processing',
         'No watermarks',
         'Free unlimited use',
-      ]),
+      ], '/compress-pdf/'),
       breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Compress PDF']]),
     ],
   },
   {
     path: '/split-pdf',
-    title: 'Split PDF Online Free — Extract Pages from PDF in Seconds',
+    title: 'Split PDF Online Free — Extract PDF Pages (No Watermark)',
     description:
-      'Split PDF files and extract pages for free. Separate PDF pages, extract specific page ranges, or split into individual files. No watermarks, no registration required.',
+      'Split PDF documents or extract specific page ranges in seconds for free. Keeps original quality — zero server uploads or registration.',
     keywords:
       'split pdf, split pdf online, extract pages from pdf, split pdf free, separate pdf pages, pdf splitter, extract pdf pages',
     heading: 'Split PDF Online — Extract Pages for Free',
@@ -289,7 +294,7 @@ const BASE_ROUTES = [
         'Split into individual files',
         'Browser-based',
         'Free unlimited use',
-      ]),
+      ], '/split-pdf/'),
       breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Split PDF']]),
     ],
   },
@@ -483,11 +488,11 @@ const BASE_ROUTES = [
   },
   {
     path: '/compress-docx',
-    title: 'Compress Word Document Online Free – Reduce DOCX File Size | PdfNest',
+    title: 'Word DOCX Compressor Free — Reduce Word File Size Online',
     description:
-      'Compress Word documents (.docx) online for free. Reduce DOCX file size without losing text formatting, tables, or image quality. Fast, secure, 100% browser-based.',
+      'Free Word DOCX compressor to reduce Word document size up to 80% online. Preserves fonts, tables & formatting. 100% private in-browser.',
     keywords:
-      'compress docx, reduce word document size, compress word file, docx compressor, shrink word document, compress docx online, reduce docx size, word file compressor, compress docx size, docx reducer, word document compressor, reduce file size docx, compress word file online, reduce word file size online free, compress docx file online free',
+      'compress docx, reduce word document size, compress word file, docx compressor, shrink word document, compress docx online, reduce docx size, word file compressor, word docx compressor',
     heading: 'Compress Word Documents Online',
     content:
       'Shrink your Word documents (.docx) instantly while preserving formatting and quality. 100% free and private — your documents are never uploaded to any server. Optimize embedded images and zip archives in your browser.',
@@ -502,18 +507,19 @@ const BASE_ROUTES = [
           'Preserve text formatting and tables',
           '100% private client-side processing',
           'No watermarks or registration',
-        ]
+        ],
+        '/compress-docx/'
       ),
       breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Compress DOCX', '/compress-docx/']]),
     ],
   },
   {
     path: '/compress-pptx',
-    title: 'Compress PowerPoint Online Free – Reduce PPT & PPTX Size (300MB+) | PdfNest',
+    title: 'Compress PPT & PPTX Free — PowerPoint Compressor (300MB+)',
     description:
-      'Compress PowerPoint files online for free. Reduce PPT, PPTX, and presentation file size (even 300MB+) without losing image quality or slide formatting. Fast, secure, 100% browser-based.',
+      'Free online PPT compressor to shrink PowerPoint (.pptx, .ppt size) by up to 80% without losing quality. Compress 300MB+ decks in-browser with zero uploads.',
     keywords:
-      'compress powerpoint, ppt compressor, compress ppt, compress powerpoint file, ppt file compressor, compress ppt file, reduce ppt size online, compress ppt online more than 300mb free, compress pptx, free ppt compressor, compress powerpoint presentation, powerpoint size reducer, reduce pptx size online free, shrink powerpoint file, ppt size reducer',
+      'compress powerpoint, ppt compressor, compress ppt, compress powerpoint file, ppt file compressor, reduce ppt size online, compress ppt online more than 300mb free, compress pptx, powerpoint compressor',
     heading: 'Compress PowerPoint Files Online',
     content:
       'Reduce the file size of your PowerPoint presentations (.pptx, .ppsx) quickly and easily. 100% free and private — handles large 300MB+ decks without server limits. Smart image re-encoding and XML package compression directly in your browser.',
@@ -529,7 +535,8 @@ const BASE_ROUTES = [
           '100% private browser processing',
           'No quality loss option',
           'No watermarks or file limits',
-        ]
+        ],
+        '/compress-pptx/'
       ),
       breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Compress PPTX', '/compress-pptx/']]),
     ],
@@ -743,7 +750,7 @@ const BLOG_ROUTES = blogPosts.map(post => {
   }
   return {
     path: `/blog/${post.slug}`,
-    title: `${post.title} | PdfNest`,
+    title: post.seoTitle ? `${post.seoTitle} | PdfNest` : `${post.title} | PdfNest`,
     description: post.metaDescription,
     keywords: post.keywords,
     heading: post.title,

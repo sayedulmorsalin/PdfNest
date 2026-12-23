@@ -42,8 +42,8 @@ export default function CompressDocx() {
   return (
     <div className="space-y-0">
       <SEO
-        title="Compress Word Document Online Free – Reduce DOCX File Size | PdfNest"
-        description="Compress Word documents (.docx) online for free. Reduce DOCX file size without losing text formatting, tables, or image quality. Fast, secure, 100% browser-based."
+        title="Word DOCX Compressor Free — Reduce Word File Size Online"
+        description="Free Word DOCX compressor to reduce Word document size up to 80% online. Preserves fonts, tables & formatting. 100% private in-browser."
         canonical="/compress-docx/"
         keywords="compress docx, reduce word document size, compress word file, docx compressor, shrink word document, compress docx online, reduce docx size, word file compressor, compress docx size, docx reducer, word document compressor, reduce file size docx, compress word file online, reduce word file size online free, compress docx file online free"
         schemas={[
@@ -175,7 +175,7 @@ export default function CompressDocx() {
       </section>
 
       <FAQSection faqs={faqs} title="Frequently Asked Questions — Word (DOCX) Compression" />
-      <RelatedTools currentToolId="compress-docx" category="PDF Tools" />
+      <RelatedTools currentToolId="compress-docx" category="Office Tools" />
     </div>
   );
 }

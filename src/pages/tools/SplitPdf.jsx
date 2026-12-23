@@ -46,9 +46,9 @@ export default function SplitPdf() {
   return (
     <div className="space-y-0">
       <SEO
-        title="Split PDF Online Free — Extract Pages from PDF"
-        description="Split PDF files and extract pages for free. Separate PDF pages, extract specific page ranges, or split into individual files. No watermarks, no registration required."
-        canonical="/split-pdf"
+        title="Split PDF Online Free — Extract PDF Pages (No Watermark)"
+        description="Split PDF documents or extract specific page ranges in seconds for free. Keeps original quality — zero server uploads or registration."
+        canonical="/split-pdf/"
         keywords="split pdf, split pdf online, extract pages from pdf, split pdf free, separate pdf pages, pdf splitter, split pdf online free, extract pdf pages, pdf page extractor"
         schemas={[
           buildSoftwareAppSchema({

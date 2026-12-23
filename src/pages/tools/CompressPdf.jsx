@@ -46,9 +46,9 @@ export default function CompressPdf() {
   return (
     <div className="space-y-0">
       <SEO
-        title="Compress PDF Online Free — Reduce PDF File Size"
-        description="Compress PDF files online for free. Reduce PDF file size without losing quality. No watermarks, no registration. Fast, secure, browser-based PDF compressor."
-        canonical="/compress-pdf"
+        title="Compress PDF Online Free — Shrink PDF Under 25MB/5MB"
+        description="Compress PDF files online free by up to 80% without blurry text. No watermarks, no file uploads, 100% browser-based privacy."
+        canonical="/compress-pdf/"
         keywords="compress pdf, reduce pdf size, compress pdf online, pdf compressor, shrink pdf, compress pdf free, reduce pdf file size, make pdf smaller, pdf size reducer"
         schemas={[
           buildSoftwareAppSchema({

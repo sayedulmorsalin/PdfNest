@@ -46,9 +46,9 @@ export default function MergePdf() {
   return (
     <div className="space-y-0">
       <SEO
-        title="Merge PDF Online Free — Combine PDF Files Instantly"
-        description="Merge multiple PDF files into one document for free. No watermarks, no registration. Fast, secure, browser-based PDF merger. Combine PDFs online in seconds."
-        canonical="/merge-pdf"
+        title="Merge PDF Online Free — Combine PDFs Fast (No Watermarks)"
+        description="Merge and reorder multiple PDF files into one document free. No watermarks, no file caps, and 100% browser-based privacy."
+        canonical="/merge-pdf/"
         keywords="merge pdf, combine pdf, merge pdf online, merge pdf free, combine pdf files, join pdf, pdf merger, merge pdf files online free, combine multiple pdfs"
         schemas={[
           buildSoftwareAppSchema({

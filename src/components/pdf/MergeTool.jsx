@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PDFDocument } from 'pdf-lib';
-import { Merge, FileUp, ArrowUp, ArrowDown, Trash2, CheckCircle, AlertCircle, Loader, ShieldCheck } from 'lucide-react';
+import { Merge, FileUp, ArrowUp, ArrowDown, Trash2, CheckCircle, AlertCircle, Loader, ShieldCheck, ArrowRight, Download } from 'lucide-react';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
 function isPdfFile(f) {
@@ -8,15 +9,25 @@ function isPdfFile(f) {
 }
 
 export default function MergeTool() {
-  const { consumeTransferredFiles } = useFileTransfer();
+  const navigate = useNavigate();
+  const { consumeTransferredFiles, setTransferredFiles } = useFileTransfer();
   const [files, setFiles] = useState([]);
   const [status, setStatus] = useState({ type: null, message: '' });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [mergedOutput, setMergedOutput] = useState(null); // { url, blob, name }
+
+  useEffect(() => {
+    return () => {
+      if (mergedOutput?.url) URL.revokeObjectURL(mergedOutput.url);
+    };
+  }, [mergedOutput]);
 
   const appendFiles = (fileList) => {
     const incoming = Array.from(fileList || []);
     const uploaded = incoming.filter(isPdfFile);
     if (uploaded.length > 0) {
+      if (mergedOutput?.url) URL.revokeObjectURL(mergedOutput.url);
+      setMergedOutput(null);
       setFiles((prev) => [...prev, ...uploaded]);
       setStatus({ type: null, message: '' });
     } else if (incoming.length > 0) {
@@ -82,20 +93,29 @@ export default function MergeTool() {
 
       const mergedPdfBytes = await mergedPdf.save();
       const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+      const outName = 'merged_document.pdf';
+      if (mergedOutput?.url) URL.revokeObjectURL(mergedOutput.url);
       const url = URL.createObjectURL(blob);
+      setMergedOutput({ url, blob, name: outName });
+
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'merged_document.pdf';
+      link.download = outName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
 
       setStatus({ type: 'success', message: `Successfully merged ${files.length} PDFs!` });
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', message: `Error merging PDFs: ${err.message}` });
     }
+  };
+
+  const chainOutputTo = (targetPath) => {
+    if (!mergedOutput?.blob) return;
+    setTransferredFiles([new File([mergedOutput.blob], mergedOutput.name, { type: 'application/pdf' })]);
+    navigate(targetPath);
   };
 
   return (
@@ -210,12 +230,40 @@ export default function MergeTool() {
             ))}
           </div>
 
-          <div className="pt-4 flex justify-end">
+          <div className="pt-4 flex flex-wrap items-center justify-between gap-3">
+            {mergedOutput && (
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={mergedOutput.url}
+                  download={mergedOutput.name}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors"
+                >
+                  <Download className="w-4 h-4" /> Download Merged
+                </a>
+                <button
+                  type="button"
+                  onClick={() => chainOutputTo('/compress-pdf/')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-semibold transition-colors"
+                >
+                  <span>Next: Compress It</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-primary" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => chainOutputTo('/watermark-pdf/')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-semibold transition-colors"
+                >
+                  <span>Add Watermark</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-primary" />
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handleMerge}
               disabled={files.length < 2 || status.type === 'loading'}
-              className="flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/25 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/25 cursor-pointer ml-auto"
             >
               <Merge className="w-5 h-5" />
               <span>Merge {files.length} PDF{files.length > 1 ? 's' : ''}</span>

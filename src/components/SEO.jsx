@@ -11,9 +11,10 @@ const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
   "name": SITE_NAME,
+  "alternateName": ["PdfNest", "PDF Nest"],
   "url": SITE_URL,
   "logo": DEFAULT_IMAGE,
-  "description": "Free online tools for PDF editing, conversion, JSON formatting, and image compression.",
+  "description": "Free client-side tools for PDF editing, PowerPoint & Word compression, JPG to PDF, JSON formatting, and image optimization.",
   "sameAs": [
     "https://github.com/sayedulmorsalin"
   ],

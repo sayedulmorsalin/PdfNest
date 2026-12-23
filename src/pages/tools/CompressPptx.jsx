@@ -82,8 +82,8 @@ export default function CompressPptx() {
   return (
     <div className="space-y-0">
       <SEO
-        title="Compress PowerPoint Online Free – Reduce PPT & PPTX Size (300MB+) | PdfNest"
-        description="Compress PowerPoint files online for free. Reduce PPT, PPTX, and large presentation decks (even 300MB+) without losing image quality or slide layouts. Fast, secure, 100% private in-browser."
+        title="Compress PPT & PPTX Free — PowerPoint Compressor (300MB+)"
+        description="Free online PPT compressor to shrink PowerPoint (.pptx, .ppt size) by up to 80% without losing quality. Compress 300MB+ decks in-browser with zero uploads."
         canonical="/compress-pptx/"
         keywords="compress powerpoint, ppt compressor, compress ppt, compress powerpoint file, ppt file compressor, compress ppt file, reduce ppt size online, compress ppt online more than 300mb free, compress pptx, free ppt compressor, compress powerpoint presentation, powerpoint size reducer, reduce pptx size online free, shrink powerpoint file, ppt size reducer"
         schemas={[
@@ -351,26 +351,36 @@ export default function CompressPptx() {
         </div>
       </section>
 
-      {/* In-depth Article Promo Banner */}
+      {/* In-depth Article Promo & Cross-Tool Workflow */}
       <section className="px-4 py-10 border-b border-white/5 bg-gradient-to-r from-orange-500/10 via-transparent to-orange-500/5">
-        <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-1 text-center md:text-left">
-            <div className="text-xs font-bold uppercase tracking-wider text-orange-400">Comprehensive Guide</div>
-            <h3 className="text-lg font-bold text-white">Want to learn more about PowerPoint file size optimization?</h3>
-            <p className="text-xs text-muted-foreground">Read our complete tutorial on reducing presentation sizes for email and web.</p>
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-1 text-center md:text-left">
+              <div className="text-xs font-bold uppercase tracking-wider text-orange-400">Comprehensive Guide</div>
+              <h2 className="text-lg font-bold text-white">Want to learn how to shrink PPT file size under 25MB?</h2>
+              <p className="text-xs text-muted-foreground">Read our step-by-step tutorial on reducing PowerPoint decks for email and web.</p>
+            </div>
+            <Link
+              to="/blog/how-to-compress-powerpoint-presentation-reduce-file-size/"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-700 text-white text-xs font-bold hover:bg-orange-800 transition-colors shrink-0 shadow-md"
+            >
+              <span>Read PPTX Compression Guide</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-          <Link
-            to="/blog/how-to-compress-powerpoint-presentation-reduce-file-size/"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 text-white text-xs font-semibold hover:bg-orange-600 transition-colors shrink-0 shadow-md"
-          >
-            <span>Read PPTX Compression Guide</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+
+          <div className="pt-5 border-t border-white/10 flex flex-wrap items-center justify-center md:justify-start gap-2.5 text-xs">
+            <span className="font-bold text-muted-foreground mr-1">Related Office & PDF Workflows:</span>
+            <Link to="/pptx-to-pdf/" className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-white">PowerPoint to PDF →</Link>
+            <Link to="/compress-docx/" className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-white">Compress Word DOCX →</Link>
+            <Link to="/compress-pdf/" className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-white">Compress PDF →</Link>
+            <Link to="/merge-pdf/" className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-white">Merge PDFs →</Link>
+          </div>
         </div>
       </section>
 
       <FAQSection faqs={faqs} title="Frequently Asked Questions — PowerPoint PPT & PPTX Compression" />
-      <RelatedTools currentToolId="compress-pptx" category="PDF Tools" />
+      <RelatedTools currentToolId="compress-pptx" category="Office Tools" />
     </div>
   );
 }
