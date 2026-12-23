@@ -1,26 +1,37 @@
-import { useState } from 'react';
-import { FileUp, CheckCircle, AlertCircle, Loader, Presentation } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CheckCircle, AlertCircle, Loader, Presentation } from 'lucide-react';
 import { convertPdfToPptx } from '../../utils/pptxConverter';
+import { useFileTransfer } from '../../context/FileTransferContext';
+
+function isPdfFile(f) {
+  return f && f.size > 0 && (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+}
 
 export default function PdfToPptxTool() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: null, message: '' });
 
-  const handleFileChange = (e) => {
-    const uploaded = e.target.files[0];
-    if (uploaded && uploaded.type === 'application/pdf') {
+  const selectFile = (uploaded) => {
+    if (isPdfFile(uploaded)) {
       setFile(uploaded);
       setStatus({ type: null, message: '' });
+    } else if (uploaded) {
+      setStatus({ type: 'error', message: 'Please select a valid, non-empty PDF (.pdf) file.' });
     }
   };
 
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find(isPdfFile);
+    if (transferred) selectFile(transferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFileChange = (e) => selectFile(e.target.files[0]);
+
   const handleDrop = (e) => {
     e.preventDefault();
-    const uploaded = e.dataTransfer.files[0];
-    if (uploaded && uploaded.type === 'application/pdf') {
-      setFile(uploaded);
-      setStatus({ type: null, message: '' });
-    }
+    selectFile(e.dataTransfer.files[0]);
   };
 
   const handleConvert = async () => {

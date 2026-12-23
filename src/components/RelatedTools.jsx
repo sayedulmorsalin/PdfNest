@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
 import { 
   ArrowRight, FileText, FileJson, Image as ImageIcon, Calculator, Code, 
-  Merge, Scissors, FileDown, Zap, FileImage, ShieldCheck 
+  Merge, Scissors, FileDown, Zap, FileImage, ShieldCheck, RotateCw, Stamp
 } from 'lucide-react';
 
 /**
- * All available verified tools with comprehensive metadata
+ * All 19 verified, 100% browser-based working tools
  */
 export const ALL_TOOLS = [
   {
@@ -74,6 +74,45 @@ export const ALL_TOOLS = [
     maxSize: '300 MB+',
   },
   {
+    id: 'jpg-to-pdf',
+    name: 'JPG to PDF',
+    shortDescription: 'Convert JPG, PNG, and WebP photos into a clean PDF with A4, Letter, or auto-fit sizing.',
+    path: '/jpg-to-pdf/',
+    icon: FileImage,
+    color: 'text-emerald-400',
+    bgColor: 'bg-emerald-400/10',
+    category: 'PDF Conversion',
+    popular: true,
+    supportedFormats: ['.jpg', '.png', '.webp'],
+    maxSize: '100 MB',
+  },
+  {
+    id: 'rotate-pdf',
+    name: 'Rotate PDF',
+    shortDescription: 'Turn sideways or upside-down PDF pages 90°/180° permanently with live page thumbnails.',
+    path: '/rotate-pdf/',
+    icon: RotateCw,
+    color: 'text-indigo-400',
+    bgColor: 'bg-indigo-400/10',
+    category: 'PDF Editing',
+    popular: false,
+    supportedFormats: ['.pdf'],
+    maxSize: '100 MB',
+  },
+  {
+    id: 'watermark-pdf',
+    name: 'Watermark PDF',
+    shortDescription: 'Stamp custom text watermarks (CONFIDENTIAL, DRAFT) and clean footer page numbers on PDFs.',
+    path: '/watermark-pdf/',
+    icon: Stamp,
+    color: 'text-rose-400',
+    bgColor: 'bg-rose-400/10',
+    category: 'PDF Security',
+    popular: false,
+    supportedFormats: ['.pdf'],
+    maxSize: '100 MB',
+  },
+  {
     id: 'compress-docx',
     name: 'Compress DOCX',
     shortDescription: 'Reduce Word document file size while preserving fonts, tables, margins, and formatting.',
@@ -82,7 +121,7 @@ export const ALL_TOOLS = [
     color: 'text-blue-400',
     bgColor: 'bg-blue-400/10',
     category: 'Office Tools',
-    popular: true,
+    popular: false,
     supportedFormats: ['.docx'],
     maxSize: '100 MB',
   },
@@ -95,7 +134,7 @@ export const ALL_TOOLS = [
     color: 'text-red-400',
     bgColor: 'bg-red-400/10',
     category: 'PDF Editing',
-    popular: true,
+    popular: false,
     supportedFormats: ['.pdf', '.docx', '.pptx'],
     maxSize: '100 MB',
   },
@@ -128,7 +167,7 @@ export const ALL_TOOLS = [
   {
     id: 'pdf-to-png',
     name: 'PDF to PNG',
-    shortDescription: 'Convert PDF pages into crisp, lossless PNG images with transparent support.',
+    shortDescription: 'Convert PDF pages into crisp, lossless PNG images with sharp text rendering.',
     path: '/pdf-to-png/',
     icon: FileImage,
     color: 'text-emerald-400',
@@ -154,7 +193,7 @@ export const ALL_TOOLS = [
   {
     id: 'pptx-to-pdf',
     name: 'PowerPoint to PDF',
-    shortDescription: 'Convert PowerPoint slides (.pptx, .ppt) into sharp, readable PDF documents.',
+    shortDescription: 'Convert PowerPoint slides (.pptx, .ppsx) into sharp, readable PDF documents.',
     path: '/pptx-to-pdf/',
     icon: FileText,
     color: 'text-amber-400',
@@ -223,9 +262,10 @@ export const TOOL_CATEGORIES = [
   'PDF Management',
   'PDF Conversion',
   'PDF Editing',
+  'PDF Security',
   'Office Tools',
   'Image Tools',
-  'Developer Utilities'
+  'Developer Utilities',
 ];
 
 /**
@@ -243,7 +283,7 @@ export default function RelatedTools({ currentToolId, maxTools = 6, category }) 
   tools = tools.slice(0, maxTools);
 
   return (
-    <section className="py-16 border-t border-white/5">
+    <section className="py-16 border-t border-white/5 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-10 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold uppercase tracking-wider">
@@ -263,7 +303,7 @@ export default function RelatedTools({ currentToolId, maxTools = 6, category }) 
               <Link
                 key={tool.id}
                 to={tool.path}
-                className="group flex items-start gap-4 p-5 rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.06] hover:border-primary/40 transition-all shadow-sm hover:shadow-lg hover:-translate-y-0.5"
+                className="group glass-card flex items-start gap-4 p-5 rounded-2xl"
               >
                 <div className={`w-11 h-11 rounded-xl ${tool.bgColor} ${tool.color} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
                   <Icon className="w-5 h-5" />

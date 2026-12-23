@@ -20,7 +20,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, '..', 'dist');
 const SITE_URL = 'https://pdfnest.shop';
-const DEFAULT_IMAGE = `${SITE_URL}/image.png?v=2`;
+const DEFAULT_IMAGE = `${SITE_URL}/image.png?v=4`;
 
 // Load tool FAQs
 const toolFaqsPath = path.resolve(__dirname, 'toolFaqs.json');
@@ -174,24 +174,25 @@ function mdToHtml(md) {
 const BASE_ROUTES = [
   {
     path: '/',
-    title: 'PdfNest | Free Online PDF Editor, Compress, Convert & Merge PDFs (No Uploads)',
+    title: 'PdfNest — Free Online PDF Tools (No Uploads, No Limits)',
     description:
-      'PdfNest: 100% Free online tools for PDF editing, conversion, and compression. Merge PDFs, convert PDF to Word, split pages, compress PPTX/DOCX, format JSON. 100% browser-based — your files never leave your device.',
+      'Merge, compress, convert, rotate, watermark and edit PDFs, Word docs, images, and 300MB+ PPTX decks online. 100% client-side privacy — files never leave your device.',
     keywords:
-      'free PDF editor, compress PDF, merge PDF, split PDF, PDF to Word, Word to PDF, PDF to JPG, compress DOCX, compress PPTX, JSON formatter, image compressor, online tools, pdfnest.shop',
-    heading: 'All Your PDF & Document Tools in One Place — 100% Free & Private',
+      'free PDF editor, compress PDF, merge PDF, split PDF, rotate PDF, jpg to pdf, watermark pdf, PDF to Word, Word to PDF, compress DOCX, compress PPTX, pdfnest.shop',
+    heading: 'Everything You Need to Work With PDFs — 100% Free & Private',
     content:
-      'Fast, free, and privacy-focused online tools for professionals, students, and developers. No accounts, no paywalls, and no tracking. All operations run directly in your browser using local device memory — your files are NEVER uploaded to any cloud server.',
+      'Fast, free, and privacy-focused online tools for professionals, students, and developers. Merge, compress, rotate, watermark, and convert PDFs, Word documents, JPG images, and 300MB+ PowerPoint files directly inside your browser — your files NEVER leave your device.',
+    isHome: true,
     schemas: [
       {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: 'PdfNest',
         url: SITE_URL,
-        description: 'Free online tools for PDF editing, conversion, compression, JSON formatting, and image compression.',
+        description: 'Free online tools for PDF editing, conversion, compression, rotation, watermarking, and document productivity.',
         potentialAction: {
           '@type': 'SearchAction',
-          target: `${SITE_URL}/?q={search_term_string}`,
+          target: `${SITE_URL}/all-tools/?q={search_term_string}`,
           'query-input': 'required name=search_term_string',
         },
       },
@@ -338,6 +339,66 @@ const BASE_ROUTES = [
         'Free unlimited use',
       ]),
       breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Word to PDF']]),
+    ],
+  },
+  {
+    path: '/jpg-to-pdf',
+    title: 'JPG to PDF Converter Free — Combine Images to PDF Online',
+    description:
+      'Convert JPG, PNG, and WebP images to PDF online for free. Combine multiple photos into one PDF with A4, Letter, or auto-fit sizing. 100% private in-browser.',
+    keywords: 'jpg to pdf, image to pdf, png to pdf, convert jpg to pdf free, combine images into pdf, photos to pdf online',
+    heading: 'JPG to PDF Converter — Combine Photos Free',
+    content:
+      'Turn JPG, PNG, and WebP images into clean multi-page PDF documents in seconds. Reorder photos, pick A4, Letter, or original sizing, and download directly in your browser with zero server uploads.',
+    breadcrumbs: [['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['JPG to PDF']],
+    schemas: [
+      softwareApp('PdfNest JPG to PDF Converter', 'Free online converter for JPG, PNG, and WebP images to PDF.', [
+        'Multiple images to single PDF',
+        'A4, US Letter & Auto-Fit sizes',
+        'Custom orientation & margins',
+        '100% browser-based privacy',
+      ]),
+      breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['JPG to PDF', '/jpg-to-pdf/']]),
+    ],
+  },
+  {
+    path: '/rotate-pdf',
+    title: 'Rotate PDF Online Free — Permanently Turn & Save PDF Pages',
+    description:
+      'Rotate sideways or upside-down PDF pages online for free. Preview every page, rotate 90°/180° individually or all at once, and save permanently in-browser.',
+    keywords: 'rotate pdf, rotate pdf online free, rotate pdf permanently, turn pdf pages, remove pdf pages',
+    heading: 'Rotate PDF Pages Online — Free & Lossless',
+    content:
+      'Fix sideways scans or upside-down PDF pages permanently with live visual page thumbnails. Rotate individual pages or entire documents 90°/180° losslessly right inside your browser.',
+    breadcrumbs: [['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Rotate PDF']],
+    schemas: [
+      softwareApp('PdfNest Rotate PDF', 'Free client-side tool to rotate and organize PDF pages permanently.', [
+        'Live per-page visual thumbnails',
+        'Rotate individual or all pages',
+        'Delete unwanted pages cleanly',
+        'Lossless vector output',
+      ]),
+      breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Rotate PDF', '/rotate-pdf/']]),
+    ],
+  },
+  {
+    path: '/watermark-pdf',
+    title: 'Add Watermark to PDF Free — Stamp Text & Page Numbers Online',
+    description:
+      'Stamp text watermarks (CONFIDENTIAL, DRAFT) and clean footer page numbers onto PDF files online for free. Real-time preview & 100% browser-based privacy.',
+    keywords: 'watermark pdf, add watermark to pdf free, stamp pdf online, add page numbers to pdf, confidential pdf stamp',
+    heading: 'Watermark & Number PDF Pages Free',
+    content:
+      'Stamp custom diagonal, header, or center text marks onto every PDF page and insert clean centered Page X of Y numbering with a live visual preview — completely in your browser.',
+    breadcrumbs: [['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Watermark PDF']],
+    schemas: [
+      softwareApp('PdfNest Watermark PDF', 'Free client-side tool to add watermarks and page numbers to PDFs.', [
+        'Diagonal and horizontal watermarks',
+        'Custom color, size & opacity controls',
+        'Optional footer pagination stamps',
+        'Zero server uploads',
+      ]),
+      breadcrumbSchema([['Home', '/'], ['PDF Tools', '/pdf-editor/'], ['Watermark PDF', '/watermark-pdf/']]),
     ],
   },
   {
@@ -815,6 +876,79 @@ ${schemaScripts}
         }
       </article>
     `;
+  } else if (route.isHome || route.path === '/all-tools') {
+    const toolLinks = BASE_ROUTES.filter(r => r.path !== '/' && r.path !== '/all-tools' && r.path !== '/about' && r.path !== '/blog' && r.path !== '/privacy' && r.path !== '/terms' && r.path !== '/contact');
+    const faqSection =
+      route.faqs && route.faqs.length
+        ? `
+      <section style="margin-top:2.5rem;padding-top:2rem;border-top:1px solid #e2e8f0">
+        <h2 style="font-size:1.5rem;font-weight:700;color:#0f172a;margin-bottom:1.5rem">Frequently Asked Questions</h2>
+        ${route.faqs
+          .map(
+            f => `
+          <article style="margin-bottom:1.25rem">
+            <h3 style="font-size:1.1rem;font-weight:600;color:#0f172a;margin-bottom:0.35rem">${esc(f.q)}</h3>
+            <p style="color:#475569;line-height:1.7;margin:0">${esc(f.a)}</p>
+          </article>
+        `
+          )
+          .join('')}
+      </section>
+    `
+        : '';
+
+    mainBody = `
+      <main>
+        ${breadcrumbHtml}
+        <h1 style="font-size:2.35rem;font-weight:800;color:#0f172a;margin-bottom:1rem">${esc(route.heading)}</h1>
+        <p style="font-size:1.15rem;color:#475569;line-height:1.7;margin-bottom:2rem">${esc(route.content)}</p>
+
+        <section style="margin:2rem 0">
+          <h2 style="font-size:1.45rem;font-weight:700;color:#0f172a;margin-bottom:1rem">All Free Browser-Based Tools</h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem">
+            ${toolLinks
+              .map(
+                t => `<a href="${t.path}/" style="display:block;padding:1rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;text-decoration:none;color:#0f172a">
+                  <strong style="display:block;font-size:1rem;color:#2563eb;margin-bottom:0.35rem">${esc(t.heading)}</strong>
+                  <span style="font-size:0.875rem;color:#475569;line-height:1.5">${esc(t.description)}</span>
+                </a>`
+              )
+              .join('')}
+          </div>
+        </section>
+
+        <section style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:1.5rem;margin:2rem 0">
+          <h2 style="font-size:1.35rem;font-weight:700;color:#0f172a;margin-bottom:0.75rem">Latest PDF &amp; Document Guides</h2>
+          <ul style="margin:0;padding-left:1.25rem;line-height:1.9">
+            ${blogPosts
+              .map(
+                p => `<li><a href="/blog/${p.slug}/" style="color:#2563eb;text-decoration:none;font-weight:600">${esc(p.title)}</a> — <span style="color:#475569">${esc(p.metaDescription)}</span></li>`
+              )
+              .join('')}
+          </ul>
+        </section>
+        ${faqSection}
+      </main>
+    `;
+  } else if (route.path === '/blog') {
+    mainBody = `
+      <main>
+        ${breadcrumbHtml}
+        <h1 style="font-size:2.25rem;font-weight:800;color:#0f172a;margin-bottom:1rem">${esc(route.heading)}</h1>
+        <p style="font-size:1.15rem;color:#475569;line-height:1.7;margin-bottom:2rem">${esc(route.content)}</p>
+        <section style="display:grid;gap:1.25rem">
+          ${blogPosts
+            .map(
+              p => `<article style="padding:1.25rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
+                <div style="font-size:0.8rem;color:#2563eb;font-weight:600;margin-bottom:0.35rem">${esc(p.category)} • ${esc(p.readTime)}</div>
+                <h2 style="font-size:1.25rem;font-weight:700;margin:0 0 0.5rem 0"><a href="/blog/${p.slug}/" style="color:#0f172a;text-decoration:none">${esc(p.title)}</a></h2>
+                <p style="color:#475569;margin:0;line-height:1.6">${esc(p.metaDescription)}</p>
+              </article>`
+            )
+            .join('')}
+        </section>
+      </main>
+    `;
   } else {
     // Tool or Standard Page
     const isTool = route.faqs && route.faqs.length > 0;
@@ -871,16 +1005,16 @@ ${schemaScripts}
     `;
   }
 
-  const staticContent = `<div style="font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:960px;margin:0 auto;padding:2rem 1.5rem;color:#0f172a">
-    <header style="margin-bottom:2.5rem;padding-bottom:1.25rem;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
-      <a href="/" style="text-decoration:none;color:#0f172a;font-weight:800;font-size:1.5rem;letter-spacing:-0.02em">PdfNest</a>
-      <nav aria-label="Main navigation" style="display:flex;gap:1.25rem;font-size:0.9rem;flex-wrap:wrap">
-        <a href="/" style="color:#475569;text-decoration:none">Home</a>
-        <a href="/pdf-editor/" style="color:#475569;text-decoration:none">PDF Editor</a>
+  const staticContent = `<div style="font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:1100px;margin:0 auto;padding:1.5rem 1.5rem 3rem;color:#0f172a;background:#f8fafc">
+    <header style="margin-bottom:2.25rem;padding-bottom:1.1rem;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+      <a href="/" style="text-decoration:none;color:#0f172a;font-weight:800;font-size:1.4rem;letter-spacing:-0.02em">PdfNest</a>
+      <nav aria-label="Main navigation" style="display:flex;gap:1.15rem;font-size:0.9rem;flex-wrap:wrap">
+        <a href="/" style="color:#2563eb;text-decoration:none;font-weight:600">Home</a>
+        <a href="/all-tools/" style="color:#475569;text-decoration:none">All Tools</a>
         <a href="/merge-pdf/" style="color:#475569;text-decoration:none">Merge PDF</a>
         <a href="/compress-pdf/" style="color:#475569;text-decoration:none">Compress PDF</a>
-        <a href="/split-pdf/" style="color:#475569;text-decoration:none">Split PDF</a>
-        <a href="/compress-docx/" style="color:#475569;text-decoration:none">Compress DOCX</a>
+        <a href="/jpg-to-pdf/" style="color:#475569;text-decoration:none">JPG to PDF</a>
+        <a href="/rotate-pdf/" style="color:#475569;text-decoration:none">Rotate PDF</a>
         <a href="/compress-pptx/" style="color:#475569;text-decoration:none">Compress PPTX</a>
         <a href="/blog/" style="color:#475569;text-decoration:none">Blog</a>
       </nav>
@@ -914,8 +1048,12 @@ ${schemaScripts}
   html = html.replace(/<meta\s+name="twitter:[^"]*"[^>]*>/g, '');
   html = html.replace(/\s*<!-- Prerendered SEO[\s\S]*?\/Prerendered SEO -->/g, '');
 
-  // Step 2: Inject SEO block at start of <head>
-  html = html.replace('<head>', `<head>\n${seoBlock}`);
+  // Step 2: Inject SEO block immediately after <meta charset="UTF-8" /> so charset stays within first 1024 bytes
+  if (html.includes('<meta charset="UTF-8" />')) {
+    html = html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n${seoBlock}`);
+  } else {
+    html = html.replace('<head>', `<head>\n${seoBlock}`);
+  }
 
   // Step 3: Replace the empty root div with rich static content
   html = html.replace(/<div\s+id="root"><\/div>/, `<div id="root">${staticContent}</div>`);

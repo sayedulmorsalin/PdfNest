@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FileUp, CheckCircle, AlertCircle, Loader, FileText, Image, AlignLeft } from 'lucide-react';
 import { convertPdfToWord } from '../../utils/wordConverter';
+import { useFileTransfer } from '../../context/FileTransferContext';
+
+function isPdfFile(f) {
+  return f && f.size > 0 && (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+}
 
 const MODES = [
   {
@@ -20,31 +25,33 @@ const MODES = [
 ];
 
 export default function PdfToWordTool() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: null, message: '' });
   const [mode, setMode] = useState('text');
   const [isDragOver, setIsDragOver] = useState(false);
 
-  const handleFileChange = (e) => {
-    const uploaded = e.target.files[0];
-    if (uploaded && uploaded.type === 'application/pdf') {
+  const selectFile = (uploaded) => {
+    if (isPdfFile(uploaded)) {
       setFile(uploaded);
       setStatus({ type: null, message: '' });
     } else if (uploaded) {
-      setStatus({ type: 'error', message: 'Please upload a valid PDF file (.pdf).' });
+      setStatus({ type: 'error', message: 'Please upload a valid non-empty PDF file (.pdf).' });
     }
   };
+
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find(isPdfFile);
+    if (transferred) selectFile(transferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFileChange = (e) => selectFile(e.target.files[0]);
 
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragOver(false);
-    const uploaded = e.dataTransfer.files[0];
-    if (uploaded && uploaded.type === 'application/pdf') {
-      setFile(uploaded);
-      setStatus({ type: null, message: '' });
-    } else if (uploaded) {
-      setStatus({ type: 'error', message: 'Please upload a valid PDF file (.pdf).' });
-    }
+    selectFile(e.dataTransfer.files[0]);
   };
 
   const handleConvert = async () => {

@@ -36,7 +36,7 @@ export default function AllTools() {
     <div className="space-y-16 animate-in fade-in duration-500">
       <SEO
         title="All Online PDF, Office & Image Tools (100% Free) | PdfNest"
-        description="Browse all 16 free online tools from PdfNest: Merge PDF, Compress PDF, Convert PDF to Word, Compress PPTX, Compress DOCX, Image Compressor & more. 100% client-side privacy."
+        description="Browse all 19 free online tools from PdfNest: Merge PDF, Compress PDF, Rotate PDF, Watermark PDF, JPG to PDF, PDF to Word, Compress PPTX & more."
         canonical="/all-tools/"
         keywords="all pdf tools, free online tools, merge pdf, compress pdf, pdf to word, compress pptx, compress docx, image compressor, json formatter, pdfnest tools"
         schemas={[
@@ -131,7 +131,7 @@ export default function AllTools() {
                 <Link
                   key={tool.id}
                   to={tool.path}
-                  className="group relative flex flex-col justify-between p-6 rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/[0.06] to-transparent hover:border-primary/50 transition-all shadow-sm hover:shadow-xl hover:-translate-y-1"
+                  className="group glass-card relative flex flex-col justify-between p-6 rounded-2xl"
                 >
                   <div className="absolute top-4 right-4">
                     <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30">
@@ -201,7 +201,7 @@ export default function AllTools() {
                 <Link
                   key={tool.id}
                   to={tool.path}
-                  className="group flex flex-col justify-between p-5 rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-primary/40 transition-all shadow-sm hover:shadow-lg hover:-translate-y-0.5"
+                  className="group glass-card flex flex-col justify-between p-5 rounded-2xl"
                 >
                   <div>
                     <div className="flex items-start justify-between mb-3">

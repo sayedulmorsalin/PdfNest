@@ -1,28 +1,39 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import { Scissors, FileUp, CheckCircle, AlertCircle, Loader } from 'lucide-react';
+import { Scissors, CheckCircle, AlertCircle, Loader, ShieldCheck } from 'lucide-react';
+import { useFileTransfer } from '../../context/FileTransferContext';
+
+function isPdfFile(f) {
+  return f && f.size > 0 && (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+}
 
 export default function SplitTool() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [range, setRange] = useState('');
   const [splitMode, setSplitMode] = useState('range'); // 'range' | 'all'
   const [status, setStatus] = useState({ type: null, message: '' });
 
-  const handleFileChange = (e) => {
-    const uploaded = e.target.files[0];
-    if (uploaded && uploaded.type === 'application/pdf') {
+  const selectFile = (uploaded) => {
+    if (isPdfFile(uploaded)) {
       setFile(uploaded);
       setStatus({ type: null, message: '' });
+    } else if (uploaded) {
+      setStatus({ type: 'error', message: 'Please select a valid, non-empty PDF (.pdf) file.' });
     }
   };
 
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find(isPdfFile);
+    if (transferred) selectFile(transferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFileChange = (e) => selectFile(e.target.files[0]);
+
   const handleDrop = (e) => {
     e.preventDefault();
-    const uploaded = e.dataTransfer.files[0];
-    if (uploaded && uploaded.type === 'application/pdf') {
-      setFile(uploaded);
-      setStatus({ type: null, message: '' });
-    }
+    selectFile(e.dataTransfer.files[0]);
   };
 
   // Helper to parse page range strings (e.g., "1-3, 5")
@@ -154,14 +165,23 @@ export default function SplitTool() {
       {/* Upload Zone */}
       {!file ? (
         <label
-          className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-white/20 rounded-xl cursor-pointer hover:border-primary/50 transition-colors group"
+          className="flex flex-col items-center justify-center p-8 sm:p-10 border-2 border-dashed border-white/20 rounded-2xl cursor-pointer hover:border-primary/60 hover:bg-primary/[0.03] transition-all group"
           onDrop={handleDrop}
           onDragOver={e => e.preventDefault()}
         >
-          <Scissors className="w-12 h-12 text-muted-foreground group-hover:text-primary transition-colors mb-4" />
-          <span className="text-lg font-semibold text-white mb-1">Upload PDF File</span>
-          <span className="text-sm text-muted-foreground">Select the PDF document you want to split</span>
-          <input type="file" accept=".pdf" onChange={handleFileChange} className="hidden" />
+          <div className="w-14 h-14 rounded-2xl bg-purple-500/10 text-purple-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Scissors className="w-7 h-7" />
+          </div>
+          <span className="text-lg font-bold text-white mb-1">Upload PDF File to Split</span>
+          <span className="text-sm text-muted-foreground mb-4">Select or drag & drop the PDF document you want to extract pages from</span>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-muted-foreground">
+            <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10">Format: .PDF</span>
+            <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10">Max Tested: 100 MB</span>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3" /> Zero Uploads
+            </span>
+          </div>
+          <input type="file" accept=".pdf,application/pdf" onChange={handleFileChange} className="hidden" />
         </label>
       ) : (
         <div className="p-4 bg-white/5 rounded-xl border border-white/10 flex items-center justify-between">

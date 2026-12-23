@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Upload, Download, Image as ImageIcon, RotateCcw, Sliders, Zap, AlertCircle } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import SEO, { buildFAQSchema } from '../components/SEO';
 import FAQSection from '../components/FAQSection';
 import RelatedTools from '../components/RelatedTools';
+import { useFileTransfer } from '../context/FileTransferContext';
 
 const faqs = [
   {
@@ -29,6 +30,7 @@ const faqs = [
 ];
 
 export default function ImageCompressor() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalImage, setOriginalImage] = useState(null);
   const [compressedImage, setCompressedImage] = useState(null);
@@ -37,6 +39,37 @@ export default function ImageCompressor() {
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
+  const urlsRef = useRef({ orig: null, comp: null });
+
+  useEffect(() => {
+    return () => {
+      if (urlsRef.current.orig) URL.revokeObjectURL(urlsRef.current.orig);
+      if (urlsRef.current.comp) URL.revokeObjectURL(urlsRef.current.comp);
+    };
+  }, []);
+
+  const loadImageFile = (file) => {
+    if (!file || file.size === 0 || !file.type.startsWith('image/')) {
+      setError('Please select a valid non-empty image file (JPG, PNG, or WebP).');
+      return;
+    }
+    if (urlsRef.current.orig) URL.revokeObjectURL(urlsRef.current.orig);
+    if (urlsRef.current.comp) URL.revokeObjectURL(urlsRef.current.comp);
+    const origUrl = URL.createObjectURL(file);
+    urlsRef.current = { orig: origUrl, comp: null };
+    setSelectedFile(file);
+    setOriginalImage(origUrl);
+    setCompressedImage(null);
+    setCompressedFile(null);
+    setStats(null);
+    setError('');
+  };
+
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find((f) => f && f.size > 0 && f.type.startsWith('image/'));
+    if (transferred) loadImageFile(transferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const formatFileSize = (bytes) => {
     if (bytes === 0) return '0 Bytes';
@@ -48,18 +81,7 @@ export default function ImageCompressor() {
 
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        setError('Please select a valid image file');
-        return;
-      }
-      setSelectedFile(file);
-      setOriginalImage(URL.createObjectURL(file));
-      setCompressedImage(null);
-      setCompressedFile(null);
-      setStats(null);
-      setError('');
-    }
+    if (file) loadImageFile(file);
   };
 
   const handleCompress = async () => {
@@ -79,7 +101,9 @@ export default function ImageCompressor() {
 
     try {
       const compressedFileResult = await imageCompression(selectedFile, options);
+      if (urlsRef.current.comp) URL.revokeObjectURL(urlsRef.current.comp);
       const compressedObjectUrl = URL.createObjectURL(compressedFileResult);
+      urlsRef.current.comp = compressedObjectUrl;
       setCompressedImage(compressedObjectUrl);
       setCompressedFile(compressedFileResult);
       
@@ -110,14 +134,19 @@ export default function ImageCompressor() {
     const link = document.createElement('a');
     const fileName = selectedFile.name.split('.')[0];
     const extension = selectedFile.name.split('.').pop();
-    link.href = URL.createObjectURL(compressedFile);
+    const url = URL.createObjectURL(compressedFile);
+    link.href = url;
     link.download = `${fileName}_compressed.${extension}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleReset = () => {
+    if (urlsRef.current.orig) URL.revokeObjectURL(urlsRef.current.orig);
+    if (urlsRef.current.comp) URL.revokeObjectURL(urlsRef.current.comp);
+    urlsRef.current = { orig: null, comp: null };
     setSelectedFile(null);
     setOriginalImage(null);
     setCompressedImage(null);

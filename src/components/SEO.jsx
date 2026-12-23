@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async';
 
 const SITE_URL = 'https://pdfnest.shop';
 const SITE_NAME = 'PdfNest';
-const DEFAULT_IMAGE = `${SITE_URL}/image.png?v=2`;
+const DEFAULT_IMAGE = `${SITE_URL}/image.png?v=4`;
 const DEFAULT_DESCRIPTION = 'PdfNest: Free online tools including PDF editor, PDF to Word converter, JSON formatter, image compressor, and code formatter. Fast, secure, and privacy-focused.';
 const DEFAULT_KEYWORDS = 'PDF editor, PDF to Word, convert PDF, merge PDF, split PDF, compress PDF, JSON formatter, image compressor, code formatter, free online tools, pdfnest.shop';
 
@@ -143,11 +143,11 @@ export default function SEO({
   schemas = [],
   ogImage,
   ogType = 'website',
-  favicon = '/favicon.svg?v=3',
+  favicon = '/favicon.svg?v=4',
   includeOrganization = true,
   includeWebsite = false,
 }) {
-  const siteTitle = 'PdfNest — All-in-One Free Online Tools';
+  const siteTitle = 'PdfNest — Free Online PDF Tools (No Uploads, No Limits)';
   const fullTitle = title ? (title.includes('PdfNest') ? title : `${title} | PdfNest`) : siteTitle;
   const metaDescription = description || DEFAULT_DESCRIPTION;
   const metaKeywords = keywords || DEFAULT_KEYWORDS;
@@ -169,10 +169,10 @@ export default function SEO({
     <Helmet>
       {/* Favicons / Browser Tab Icon */}
       <link rel="icon" type="image/svg+xml" href={favicon} />
-      <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3" />
-      <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=3" />
-      <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
-      <link rel="shortcut icon" href="/favicon.ico?v=3" />
+      <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=4" />
+      <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4" />
+      <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />
+      <link rel="shortcut icon" href="/favicon.ico?v=4" />
 
       {/* Basic Metadata */}
       <title>{fullTitle}</title>

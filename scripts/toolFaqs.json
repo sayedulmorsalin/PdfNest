@@ -382,5 +382,69 @@
       "q": "Why do some scanned PDFs not convert to text?",
       "a": "If a PDF was created by scanning a physical piece of paper, it is essentially an image wrapped in a PDF file. Currently, our tool requires 'searchable' PDFs (PDFs where you can highlight the text). OCR (Optical Character Recognition) support for scanned documents is coming in a future update."
     }
+  ],
+  "/": [
+    {
+      "q": "Are my files uploaded to your servers when I use PdfNest?",
+      "a": "No. PdfNest is engineered with a strict client-side architecture. All compression, PDF conversion, merging, splitting, rotation, and watermarking occur inside your browser memory using WebAssembly, Canvas APIs, and JavaScript. Your confidential files never leave your device."
+    },
+    {
+      "q": "Is PdfNest really 100% free with no hidden limits or watermarks?",
+      "a": "Yes, completely free. There are no subscriptions, no trial periods, no email registration walls, and zero forced watermarks added to your downloaded files."
+    },
+    {
+      "q": "Can I compress large PowerPoint or Word files over 300MB?",
+      "a": "Yes! Unlike cloud tools that enforce 25MB or 50MB limits and demand paid upgrades, PdfNest runs locally on your computer. You can compress heavy 100MB, 200MB, or 300MB+ decks directly in memory without server timeout errors."
+    },
+    {
+      "q": "Does converting PDF to Word preserve my headings and bullet points?",
+      "a": "Yes. Our smart PDF parsing engine analyzes text geometry, font weights, and spacing to reconstruct real H1/H2 headings, bold styling, paragraph margins, and bulleted lists in the output .docx document."
+    },
+    {
+      "q": "Does PdfNest work on mobile devices?",
+      "a": "Yes. Our responsive web application works seamlessly on iPhones, iPads, and Android smartphones directly through modern mobile browsers like Safari, Chrome, and Firefox."
+    }
+  ],
+  "/jpg-to-pdf": [
+    {
+      "q": "How do I convert JPG or PNG images into a PDF for free?",
+      "a": "Upload one or multiple JPG, PNG, or WebP photos using the dropzone above. Drag/reorder your pages into the sequence you want, pick your paper size (A4, US Letter, or Fit to Image), and click Convert to PDF. Your PDF downloads instantly."
+    },
+    {
+      "q": "Can I combine multiple photos into a single PDF document?",
+      "a": "Yes! You can add dozens of photos, receipts, scanned ID cards, or lecture notes at once, reorder pages freely, and bundle every image into one clean multi-page PDF."
+    },
+    {
+      "q": "Are my photos uploaded to external servers?",
+      "a": "No. PdfNest converts images directly inside your web browser memory. Sensitive receipts, contracts, or personal photos never leave your phone or computer."
+    }
+  ],
+  "/rotate-pdf": [
+    {
+      "q": "How do I permanently rotate PDF pages online?",
+      "a": "Upload your PDF file, rotate individual pages or all pages 90° or 180° using live thumbnail previews, and click Save PDF. The rotation is written directly into the PDF page metadata so it stays permanently oriented on every viewer."
+    },
+    {
+      "q": "Does rotating a PDF reduce quality or blur text?",
+      "a": "No. Rotating PDF pages is 100% lossless because PdfNest adjusts the PDF coordinate matrix rather than re-rendering or rasterizing fonts and images."
+    },
+    {
+      "q": "Is my PDF safe when rotated on PdfNest?",
+      "a": "Completely safe. PdfNest renders page thumbnails and updates your PDF purely in your browser using client-side WebAssembly and JavaScript — no file ever touches a remote server."
+    }
+  ],
+  "/watermark-pdf": [
+    {
+      "q": "How do I add a text watermark or page numbers to a PDF for free?",
+      "a": "Upload your PDF document, type your custom watermark stamp (e.g. CONFIDENTIAL or DRAFT), select angle, color, size, and opacity using the live page preview, and toggle Page Numbers if desired. Click Apply & Download PDF to save immediately."
+    },
+    {
+      "q": "Can I add only page numbers without a text watermark?",
+      "a": "Yes! Simply clear the Watermark Text field and keep Add Page Numbers checked to add clean centered pagination across every page."
+    },
+    {
+      "q": "Are my confidential PDF documents uploaded anywhere?",
+      "a": "No. All stamping and pagination are written locally in your browser using pdf-lib. Legal agreements, financial drafts, and internal documents never leave your device."
+    }
   ]
 }

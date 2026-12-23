@@ -1,27 +1,28 @@
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
-  Search, Sparkles, ArrowRight, ShieldCheck, Zap, 
+  Search, ArrowRight, ShieldCheck, Zap, 
   FileText, Merge, Scissors, FileDown, CheckCircle2, Lock, 
-  Cpu, FileCheck, Layers, BookOpen, ChevronDown, ChevronUp,
-  FileSpreadsheet, FileImage, Presentation
+  Cpu, Layers, BookOpen, ChevronDown, ChevronUp,
+  Presentation, UploadCloud, Sparkles, RotateCw, Stamp, FileImage, X
 } from 'lucide-react';
-import SEO from '../components/SEO';
+import SEO, { buildFAQSchema } from '../components/SEO';
 import { ALL_TOOLS, TOOL_CATEGORIES } from '../components/RelatedTools';
 import blogPosts from '../data/blogPosts';
+import { useFileTransfer } from '../context/FileTransferContext';
 
 const faqs = [
   {
     q: 'Are my files uploaded to your servers when I use PdfNest?',
-    a: 'No. PdfNest is engineered with a strict client-side architecture. All compression, PDF conversion, merging, splitting, and formatting operations occur entirely inside your browser memory using WebAssembly, Canvas APIs, and JavaScript. Your confidential files never leave your device.',
+    a: 'No. PdfNest is engineered with a strict client-side architecture. All compression, PDF conversion, merging, splitting, rotation, and watermarking occur inside your browser memory using WebAssembly, Canvas APIs, and JavaScript. Your confidential files never leave your device.',
   },
   {
     q: 'Is PdfNest really 100% free with no hidden limits or watermarks?',
-    a: 'Yes, completely free. There are no subscriptions, no trial periods, no email registration walls, and zero watermarks added to your downloaded files.',
+    a: 'Yes, completely free. There are no subscriptions, no trial periods, no email registration walls, and zero forced watermarks added to your downloaded files.',
   },
   {
     q: 'Can I compress large PowerPoint or Word files over 300MB?',
-    a: 'Yes! Unlike cloud tools that enforce 25MB or 50MB limits and demand paid upgrades, PdfNest runs locally on your computer. As long as your device has enough RAM, you can compress heavy 100MB, 200MB, or 300MB+ decks without server timeout errors.',
+    a: 'Yes! Unlike cloud tools that enforce 25MB or 50MB limits and demand paid upgrades, PdfNest runs locally on your computer. You can compress heavy 100MB, 200MB, or 300MB+ decks directly in memory without server timeout errors.',
   },
   {
     q: 'Does converting PDF to Word preserve my headings and bullet points?',
@@ -33,19 +34,56 @@ const faqs = [
   },
 ];
 
+function detectSmartToolsForFiles(fileList) {
+  if (!fileList || fileList.length === 0) return [];
+  const first = fileList[0];
+  const ext = first.name.toLowerCase().split('.').pop();
+  const type = first.type || '';
+
+  if (type === 'application/pdf' || ext === 'pdf') {
+    const ids = fileList.length > 1
+      ? ['merge-pdf', 'compress-pdf']
+      : ['compress-pdf', 'pdf-to-word', 'split-pdf', 'rotate-pdf', 'watermark-pdf', 'pdf-to-jpg', 'merge-pdf'];
+    return ids.map((id) => ALL_TOOLS.find((t) => t.id === id)).filter(Boolean);
+  }
+  if (ext === 'pptx' || ext === 'ppsx' || type.includes('presentationml')) {
+    return ['compress-pptx', 'pptx-to-pdf'].map((id) => ALL_TOOLS.find((t) => t.id === id)).filter(Boolean);
+  }
+  if (ext === 'docx' || ext === 'doc' || type.includes('wordprocessingml')) {
+    return ['compress-docx', 'word-to-pdf'].map((id) => ALL_TOOLS.find((t) => t.id === id)).filter(Boolean);
+  }
+  if (type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+    return ['jpg-to-pdf', 'image-compressor'].map((id) => ALL_TOOLS.find((t) => t.id === id)).filter(Boolean);
+  }
+  return ['compress-pdf', 'merge-pdf', 'pdf-to-word', 'jpg-to-pdf'].map((id) => ALL_TOOLS.find((t) => t.id === id)).filter(Boolean);
+}
+
 export default function Home() {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
-  const [openFaq, setOpenFaq] = useState(null);
+  const [openFaq, setOpenFaq] = useState(0);
+  const [droppedFiles, setDroppedFiles] = useState([]);
+  const [isHeroDragOver, setIsHeroDragOver] = useState(false);
 
-  const popularTools = useMemo(() => ALL_TOOLS.filter(t => t.popular).slice(0, 6), []);
+  const navigate = useNavigate();
+  const { setTransferredFiles } = useFileTransfer();
+
+  const popularTools = useMemo(() => ALL_TOOLS.filter((t) => t.popular).slice(0, 6), []);
+
+  const categoryCounts = useMemo(() => {
+    const map = { All: ALL_TOOLS.length };
+    ALL_TOOLS.forEach((t) => {
+      map[t.category] = (map[t.category] || 0) + 1;
+    });
+    return map;
+  }, []);
 
   const filteredTools = useMemo(() => {
-    return ALL_TOOLS.filter(tool => {
+    return ALL_TOOLS.filter((tool) => {
       const q = search.toLowerCase().trim();
-      const matchesSearch = 
-        !q || 
-        tool.name.toLowerCase().includes(q) || 
+      const matchesSearch =
+        !q ||
+        tool.name.toLowerCase().includes(q) ||
         tool.shortDescription.toLowerCase().includes(q) ||
         tool.category.toLowerCase().includes(q);
       const matchesCategory = activeCategory === 'All' || tool.category === activeCategory;
@@ -55,124 +93,226 @@ export default function Home() {
 
   const latestArticles = useMemo(() => blogPosts.slice(0, 3), []);
 
+  const smartActions = useMemo(() => detectSmartToolsForFiles(droppedFiles), [droppedFiles]);
+
+  const handleHeroFiles = (fileList) => {
+    const valid = Array.from(fileList || []).filter((f) => f && f.size > 0);
+    if (valid.length > 0) {
+      setDroppedFiles(valid);
+    }
+  };
+
+  const launchSmartTool = (path) => {
+    if (droppedFiles.length > 0) {
+      setTransferredFiles(droppedFiles);
+    }
+    navigate(path);
+  };
+
   return (
-    <div className="space-y-24 animate-in fade-in duration-500">
-      <SEO 
-        title="PdfNest | Free Online PDF Editor, Compress, Convert & Merge PDFs (No Uploads)"
-        description="Merge, compress, convert, edit and manage your documents with simple online tools. 100% client-side privacy — your files never leave your device. No size limits."
-        keywords="free PDF editor, compress PDF, merge PDF, split PDF, PDF to Word, Word to PDF, compress DOCX, compress PPTX, JSON formatter, image compressor, online tools, pdfnest.shop"
+    <div className="space-y-24">
+      <SEO
+        title="PdfNest — Free Online PDF Tools (No Uploads, No Limits)"
+        description="Merge, compress, convert, rotate, watermark and edit PDFs, Word docs, images, and 300MB+ PPTX decks online. 100% client-side privacy — files never leave your device."
+        keywords="free PDF editor, compress PDF, merge PDF, split PDF, rotate PDF, jpg to pdf, watermark pdf, PDF to Word, Word to PDF, compress DOCX, compress PPTX, pdfnest.shop"
         canonical="/"
         includeWebsite={true}
+        schemas={[buildFAQSchema(faqs)]}
       />
-      
-      {/* ─── 1. HERO SECTION ──────────────────────────────────────────────── */}
-      <section className="pt-8 pb-4 text-center max-w-5xl mx-auto space-y-8">
-        
-        {/* Privacy Badge */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold tracking-wider uppercase">
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          <span>100% Client-Side Privacy • Zero File Uploads</span>
-        </div>
 
-        {/* Main Headline */}
-        <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-white leading-[1.15]">
-          Everything You Need to <br className="hidden sm:inline" />
-          <span className="bg-gradient-to-r from-white via-primary/90 to-blue-400 bg-clip-text text-transparent">
-            Work With PDFs
-          </span>
-        </h1>
+      {/* ─── 1. HERO SECTION + SMART DROPZONE ────────────────────────────── */}
+      <section className="relative -mx-4 px-4 pt-8 pb-12 sm:pt-12 sm:pb-16 rounded-3xl overflow-hidden saas-hero-mesh border border-white/10">
+        <div className="absolute inset-0 saas-dot-grid opacity-45 pointer-events-none" />
 
-        {/* Subtitle */}
-        <p className="text-muted-foreground text-lg md:text-xl max-w-2xl mx-auto leading-relaxed">
-          Merge, compress, convert, edit and manage your documents with simple online tools.
-          Private, fast, and completely free — no accounts or file limits required.
-        </p>
+        <div className="relative z-10 max-w-6xl mx-auto grid lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          {/* Left Pitch */}
+          <div className="lg:col-span-7 text-center lg:text-left space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/25 text-primary text-xs font-bold tracking-wide uppercase">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>100% Client-Side • Zero File Uploads</span>
+            </div>
 
-        {/* CTAs */}
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-          <Link
-            to="/all-tools/"
-            className="px-8 py-4 rounded-2xl bg-primary text-white font-bold text-base hover:bg-primary/90 transition-all shadow-xl shadow-primary/25 flex items-center gap-2 group hover:-translate-y-0.5"
-          >
-            <span>Explore All 16 Tools</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
+            <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight text-white leading-[1.1] font-display">
+              Everything You Need to{' '}
+              <span className="hero-gradient-text block sm:inline">
+                Work With PDFs
+              </span>
+            </h1>
 
-          <Link
-            to="/compress-pdf/"
-            className="px-8 py-4 rounded-2xl border border-white/15 bg-white/[0.03] hover:bg-white/[0.08] text-white font-semibold text-base transition-all hover:-translate-y-0.5"
-          >
-            Compress PDF
-          </Link>
-        </div>
+            <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+              Merge, compress, convert, rotate, watermark, and manage documents cleanly in your browser.
+              No email sign-ups, no file size gates, and zero server storage.
+            </p>
 
-        {/* Trust Badges */}
-        <div className="pt-6 flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>No Server Storage</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>Handles 300MB+ Decks</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>No Watermarks</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>No Registration</span>
-          </div>
-        </div>
-
-        {/* Interactive Feature Visual Preview */}
-        <div className="pt-8">
-          <div className="p-4 sm:p-6 rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent shadow-2xl max-w-4xl mx-auto">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
-              <Link 
-                to="/merge-pdf/"
-                className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-rose-400/40 hover:bg-white/[0.05] transition-all group"
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1">
+              <Link
+                to="/all-tools/"
+                className="px-7 py-3.5 rounded-2xl bg-primary text-white font-bold text-sm sm:text-base hover:bg-primary/90 transition-all shadow-xl shadow-primary/25 flex items-center gap-2 group hover:-translate-y-0.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-rose-400/10 text-rose-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                  <Merge className="w-4 h-4" />
-                </div>
-                <div className="font-bold text-white text-sm">Merge PDF</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">Combine multiple files</div>
+                <span>Explore All {ALL_TOOLS.length} Tools</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </Link>
 
-              <Link 
+              <Link
                 to="/compress-pdf/"
-                className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-amber-400/40 hover:bg-white/[0.05] transition-all group"
+                className="px-7 py-3.5 rounded-2xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-white font-semibold text-sm sm:text-base transition-all hover:-translate-y-0.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-400/10 text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                  <FileDown className="w-4 h-4" />
-                </div>
-                <div className="font-bold text-white text-sm">Compress PDF</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">Shrink size up to 80%</div>
+                Compress PDF Free
               </Link>
+            </div>
 
-              <Link 
-                to="/pdf-to-word/"
-                className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-blue-400/40 hover:bg-white/[0.05] transition-all group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-blue-400/10 text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div className="font-bold text-white text-sm">PDF to Word</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">Keep text & formatting</div>
-              </Link>
+            {/* Trust Guarantees */}
+            <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2.5 text-xs font-medium text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                Zero Server Storage
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                Handles 300MB+ PPTX
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                No Watermarks
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                No Account Needed
+              </span>
+            </div>
+          </div>
 
-              <Link 
-                to="/compress-pptx/"
-                className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-orange-400/40 hover:bg-white/[0.05] transition-all group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-orange-400/10 text-orange-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                  <Presentation className="w-4 h-4" />
+          {/* Right Interactive Smart Workspace Card */}
+          <div className="lg:col-span-5">
+            <div className="glass p-5 sm:p-6 rounded-3xl border border-white/15 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2 font-bold text-white">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span>Instant Smart Dropzone</span>
                 </div>
-                <div className="font-bold text-white text-sm">Compress PPTX</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">Over 300MB supported</div>
-              </Link>
+                <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
+                  Auto-Detects Format
+                </span>
+              </div>
+
+              {droppedFiles.length === 0 ? (
+                <label
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsHeroDragOver(false);
+                    handleHeroFiles(e.dataTransfer.files);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsHeroDragOver(true);
+                  }}
+                  onDragLeave={() => setIsHeroDragOver(false)}
+                  className={`flex flex-col items-center justify-center p-7 border-2 border-dashed rounded-2xl cursor-pointer transition-all text-center group ${
+                    isHeroDragOver
+                      ? 'border-primary bg-primary/10 scale-[1.01]'
+                      : 'border-white/20 hover:border-primary/60 hover:bg-primary/[0.03]'
+                  }`}
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <UploadCloud className="w-6 h-6" />
+                  </div>
+                  <span className="text-sm font-bold text-white mb-1">
+                    Drop a PDF, PPTX, DOCX, or Image
+                  </span>
+                  <span className="text-xs text-muted-foreground mb-3">
+                    Or click to pick a file & launch straight into a tool
+                  </span>
+                  <div className="flex flex-wrap justify-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">.PDF</span>
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">.PPTX</span>
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">.DOCX</span>
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">.JPG / .PNG</span>
+                  </div>
+                  <input
+                    type="file"
+                    multiple
+                    accept=".pdf,.pptx,.ppsx,.docx,.doc,image/*"
+                    onChange={(e) => handleHeroFiles(e.target.files)}
+                    className="hidden"
+                  />
+                </label>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-primary uppercase tracking-wider">
+                        {droppedFiles.length} file{droppedFiles.length > 1 ? 's' : ''} ready
+                      </div>
+                      <div className="text-sm font-semibold text-white truncate">
+                        {droppedFiles[0].name}
+                        {droppedFiles.length > 1 ? ` (+${droppedFiles.length - 1} more)` : ''}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {(droppedFiles.reduce((acc, f) => acc + f.size, 0) / 1024 / 1024).toFixed(2)} MB total
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDroppedFiles([])}
+                      aria-label="Clear selected files"
+                      className="p-1.5 rounded-lg hover:bg-white/10 text-muted-foreground hover:text-white shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Choose Action (Pre-loads File Automatically):
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {smartActions.map((tool) => {
+                        const Icon = tool.icon;
+                        return (
+                          <button
+                            type="button"
+                            key={tool.id}
+                            onClick={() => launchSmartTool(tool.path)}
+                            className="flex items-center gap-2.5 p-2.5 rounded-xl border border-white/10 bg-white/[0.03] hover:border-primary/50 hover:bg-primary/5 text-left transition-all group"
+                          >
+                            <div className={`w-8 h-8 rounded-lg ${tool.bgColor} ${tool.color} flex items-center justify-center shrink-0`}>
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <span className="text-xs font-bold text-white group-hover:text-primary truncate">
+                              {tool.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Quick 4 Shortcuts Below Dropzone */}
+              <div className="pt-2 border-t border-white/10 grid grid-cols-4 gap-2 text-center">
+                {[
+                  { name: 'Merge', path: '/merge-pdf/', icon: Merge, color: 'text-rose-400 bg-rose-400/10' },
+                  { name: 'Compress', path: '/compress-pdf/', icon: FileDown, color: 'text-amber-400 bg-amber-400/10' },
+                  { name: 'PDF→Word', path: '/pdf-to-word/', icon: FileText, color: 'text-blue-400 bg-blue-400/10' },
+                  { name: 'JPG→PDF', path: '/jpg-to-pdf/', icon: FileImage, color: 'text-emerald-400 bg-emerald-400/10' },
+                ].map((q) => {
+                  const QIcon = q.icon;
+                  return (
+                    <Link
+                      key={q.path}
+                      to={q.path}
+                      className="p-2 rounded-xl hover:bg-white/5 transition-colors flex flex-col items-center gap-1.5 group"
+                    >
+                      <div className={`w-8 h-8 rounded-lg ${q.color} flex items-center justify-center group-hover:scale-110 transition-transform`}>
+                        <QIcon className="w-4 h-4" />
+                      </div>
+                      <span className="text-[11px] font-semibold text-white">{q.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -184,34 +324,34 @@ export default function Home() {
           <div>
             <div className="flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-2">
               <Zap className="w-4 h-4 text-amber-400" />
-              <span>Fast Quick-Access</span>
+              <span>Most Used Utilities</span>
             </div>
-            <h2 className="text-3xl font-extrabold text-white">Popular Tools</h2>
+            <h2 className="text-3xl font-extrabold text-white font-display">Popular Document Tools</h2>
           </div>
-          <Link 
-            to="/all-tools/" 
-            className="text-sm font-semibold text-primary hover:text-primary/80 flex items-center gap-1.5 self-start sm:self-auto"
+          <Link
+            to="/all-tools/"
+            className="text-sm font-semibold text-primary hover:underline flex items-center gap-1.5 self-start sm:self-auto"
           >
-            <span>View All Tools</span>
+            <span>View All {ALL_TOOLS.length} Tools</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {popularTools.map(tool => {
+          {popularTools.map((tool) => {
             const Icon = tool.icon;
             return (
               <Link
                 key={tool.id}
                 to={tool.path}
-                className="group p-6 rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-primary/40 transition-all shadow-sm hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between"
+                className="group glass-card p-6 rounded-2xl flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <div className={`w-12 h-12 rounded-xl ${tool.bgColor} ${tool.color} flex items-center justify-center group-hover:scale-110 transition-transform`}>
                       <Icon className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] text-muted-foreground bg-white/5 border border-white/5 px-2.5 py-0.5 rounded-full font-medium">
+                    <span className="text-[11px] text-muted-foreground bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full font-semibold">
                       {tool.category}
                     </span>
                   </div>
@@ -224,12 +364,12 @@ export default function Home() {
                   </p>
                 </div>
 
-                <div className="pt-6 mt-4 border-t border-white/5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="font-mono text-[11px] bg-white/[0.03] px-2 py-0.5 rounded">
+                <div className="pt-5 mt-5 border-t border-white/10 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-mono text-[11px] bg-white/5 px-2 py-0.5 rounded font-medium">
                     Max: {tool.maxSize}
                   </span>
-                  <span className="flex items-center gap-1 text-primary font-semibold group-hover:translate-x-1 transition-transform">
-                    Start <ArrowRight className="w-3.5 h-3.5" />
+                  <span className="flex items-center gap-1 text-primary font-bold group-hover:translate-x-1 transition-transform">
+                    Open Tool <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
               </Link>
@@ -241,61 +381,63 @@ export default function Home() {
       {/* ─── 3. BROWSE TOOLS BY CATEGORY WITH LIVE SEARCH ─────────────────── */}
       <section className="max-w-6xl mx-auto space-y-8">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 text-xs text-muted-foreground">
-            <Layers className="w-3.5 h-3.5 text-primary" />
-            <span>Complete Suite</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary">
+            <Layers className="w-3.5 h-3.5" />
+            <span>Complete {ALL_TOOLS.length}-Tool Suite</span>
           </div>
-          <h2 className="text-3xl font-extrabold text-white">Browse Tools by Category</h2>
+          <h2 className="text-3xl font-extrabold text-white font-display">Browse Tools by Category</h2>
           <p className="text-sm text-muted-foreground">
-            Find the exact utility you need for documents, slides, images, and code.
+            Filter all verified PDF, Office, Image, and Developer utilities running locally in your browser.
           </p>
         </div>
 
-        {/* Live Search Bar */}
         <div className="relative max-w-xl mx-auto">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Search all 16 tools (e.g. Word, PPTX, JPG, Compress)..."
+            aria-label="Search all online tools"
+            placeholder="Search tools (e.g. Rotate, JPG to PDF, PPTX, Word, Watermark)..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 focus:border-primary/50 text-white placeholder:text-muted-foreground text-sm outline-none transition-all"
+            className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/10 focus:border-primary/60 text-white placeholder:text-muted-foreground text-sm outline-none transition-all shadow-sm"
           />
         </div>
 
-        {/* Category Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2 justify-start md:justify-center scrollbar-none">
-          {TOOL_CATEGORIES.map(category => (
+          {TOOL_CATEGORIES.map((category) => (
             <button
+              type="button"
               key={category}
               onClick={() => setActiveCategory(category)}
-              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-medium whitespace-nowrap transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                 activeCategory === category
-                  ? 'bg-primary text-white shadow-lg shadow-primary/20 font-semibold'
-                  : 'bg-white/[0.02] text-muted-foreground hover:bg-white/[0.06] hover:text-white border border-white/5'
+                  ? 'bg-primary text-white shadow-lg shadow-primary/25'
+                  : 'glass-card text-muted-foreground hover:text-white'
               }`}
             >
-              {category}
+              <span>{category}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeCategory === category ? 'bg-blue-900/60 text-white' : 'bg-white/5'}`}>
+                {categoryCounts[category] || 0}
+              </span>
             </button>
           ))}
         </div>
 
-        {/* Filtered Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredTools.map(tool => {
+          {filteredTools.map((tool) => {
             const Icon = tool.icon;
             return (
               <Link
                 key={tool.id}
                 to={tool.path}
-                className="group p-5 rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-primary/40 transition-all flex flex-col justify-between"
+                className="group glass-card p-5 rounded-2xl flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div className={`w-10 h-10 rounded-xl ${tool.bgColor} ${tool.color} flex items-center justify-center group-hover:scale-110 transition-transform`}>
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="text-[10px] text-muted-foreground bg-white/5 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] text-muted-foreground bg-white/5 px-2.5 py-0.5 rounded-full font-semibold">
                       {tool.category}
                     </span>
                   </div>
@@ -308,11 +450,11 @@ export default function Home() {
                   </p>
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-white/5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="text-[11px] text-white/70">
-                    {tool.supportedFormats?.slice(0, 2).join(', ')}
+                <div className="pt-4 mt-4 border-t border-white/10 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="text-[11px] font-medium text-white/70">
+                    {tool.supportedFormats?.slice(0, 3).join(', ')}
                   </span>
-                  <span className="text-primary font-semibold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                  <span className="text-primary font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                     Use Tool <ArrowRight className="w-3 h-3" />
                   </span>
                 </div>
@@ -323,104 +465,162 @@ export default function Home() {
       </section>
 
       {/* ─── 4. WHY CHOOSE PDFNEST? ────────────────────────────────────────── */}
-      <section className="max-w-6xl mx-auto space-y-12">
+      <section className="max-w-6xl mx-auto space-y-10">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold uppercase tracking-wider">
             <Lock className="w-3.5 h-3.5" />
             <span>Built Different</span>
           </div>
-          <h2 className="text-3xl md:text-4xl font-extrabold text-white">Why Choose PdfNest?</h2>
+          <h2 className="text-3xl md:text-4xl font-extrabold text-white font-display">Why Choose PdfNest?</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Most online PDF websites upload your files to remote servers. We built PdfNest so your private data never leaves your device.
+            Traditional cloud sites upload sensitive documents to remote servers. PdfNest executes completely inside your browser so your files stay yours.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-3xl border border-white/10 bg-white/[0.02] space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-white">100% Client-Side Privacy</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              All PDF manipulations, text parsing, and compression happen inside your web browser. No cloud uploads, no server storage, zero data leakage.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl border border-white/10 bg-white/[0.02] space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
-              <Zap className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-white">No File Size Limits (300MB+)</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Tired of 25MB limits on other sites? Because operations run locally, you can compress heavy 100MB, 200MB, or 300MB+ decks without server caps.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl border border-white/10 bg-white/[0.02] space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
-              <Cpu className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-white">Lightning Fast Hardware</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              No waiting in remote conversion queues or waiting for uploads. WebAssembly and Web Workers harness your device hardware for instant results.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-3xl border border-white/10 bg-white/[0.02] space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-white">100% Free Forever</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Zero watermarks, zero email walls, and zero monthly subscriptions. Unlimited access to clean, professional document tools anytime.
-            </p>
-          </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[
+            {
+              icon: ShieldCheck,
+              color: 'bg-blue-500/10 text-blue-400',
+              title: '100% Client-Side Privacy',
+              desc: 'Contracts, invoices, resumes, and ID scans process directly in browser memory. Zero cloud uploads.',
+            },
+            {
+              icon: Zap,
+              color: 'bg-amber-500/10 text-amber-400',
+              title: 'Large File Support (300MB+)',
+              desc: 'Compressing heavy presentations or photo-rich PDFs? Process 300MB+ files without artificial server caps.',
+            },
+            {
+              icon: Cpu,
+              color: 'bg-purple-500/10 text-purple-400',
+              title: 'Zero Upload Queues',
+              desc: 'Powered by WebAssembly, PDF-lib, and HTML5 Canvas directly on your hardware for instant output.',
+            },
+            {
+              icon: CheckCircle2,
+              color: 'bg-emerald-500/10 text-emerald-400',
+              title: 'Free & Clean Output',
+              desc: 'No accounts, no paywalls, no daily task caps, and zero forced branding stamped onto your files.',
+            },
+          ].map((card) => {
+            const CardIcon = card.icon;
+            return (
+              <div key={card.title} className="glass-card p-6 rounded-3xl space-y-4">
+                <div className={`w-12 h-12 rounded-2xl ${card.color} flex items-center justify-center`}>
+                  <CardIcon className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-bold text-white">{card.title}</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">{card.desc}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
 
-      {/* ─── 5. HOW PDFNEST WORKS (3 SIMPLE STEPS) ─────────────────────────── */}
-      <section className="max-w-5xl mx-auto p-8 sm:p-12 rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.03] to-transparent space-y-10">
+      {/* ─── 5. HOW PDFNEST WORKS ──────────────────────────────────────────── */}
+      <section className="max-w-5xl mx-auto p-8 sm:p-12 rounded-3xl glass border border-white/10 space-y-10">
         <div className="text-center space-y-3">
-          <h2 className="text-3xl font-extrabold text-white">How PdfNest Works</h2>
+          <h2 className="text-3xl font-extrabold text-white font-display">How PdfNest Works</h2>
           <p className="text-sm text-muted-foreground max-w-lg mx-auto">
-            Three simple steps to process your documents securely in seconds.
+            Three clean steps from raw document to ready-to-share file in seconds.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8 relative">
-          <div className="space-y-4 text-center md:text-left">
-            <div className="w-10 h-10 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center mx-auto md:mx-0">
-              1
+        <div className="grid md:grid-cols-3 gap-8">
+          {[
+            {
+              step: '1',
+              title: 'Select or Drop Your File',
+              desc: 'Choose your PDF, Word document, PowerPoint deck, or JPG/PNG photos right from desktop or phone.',
+            },
+            {
+              step: '2',
+              title: 'Process Locally in Memory',
+              desc: 'Your browser engine runs lossless reordering, page rotation, smart text extraction, or Level-9 media packing.',
+            },
+            {
+              step: '3',
+              title: 'Download Clean Result',
+              desc: 'Save your final PDF, DOCX, PPTX, or image bundle cleanly — with your original source document untouched.',
+            },
+          ].map((item) => (
+            <div key={item.step} className="space-y-3 text-center md:text-left">
+              <div className="w-10 h-10 rounded-full bg-primary text-white font-extrabold flex items-center justify-center mx-auto md:mx-0 shadow-md shadow-primary/25">
+                {item.step}
+              </div>
+              <h3 className="text-base font-bold text-white">{item.title}</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
             </div>
-            <h3 className="text-base font-bold text-white">Select or Drop Your File</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Choose your PDF, Word document, PowerPoint presentation, or image directly from your computer or phone.
-            </p>
+          ))}
+        </div>
+      </section>
+
+      {/* ─── 6. FEATURED TOOLS SPOTLIGHT ───────────────────────────────────── */}
+      <section className="max-w-6xl mx-auto space-y-8">
+        <div className="text-center space-y-2">
+          <h2 className="text-3xl font-extrabold text-white font-display">Featured Powerhouse Tools</h2>
+          <p className="text-sm text-muted-foreground max-w-xl mx-auto">
+            Deep workflows designed to save hours on everyday office and academic tasks.
+          </p>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="glass-card p-7 rounded-3xl flex flex-col justify-between space-y-6 border-orange-500/20">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-2xl bg-orange-500/10 text-orange-400 flex items-center justify-center">
+                  <Presentation className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-bold text-orange-400 bg-orange-500/10 px-3 py-1 rounded-full">
+                  Up to 300MB+ Decks
+                </span>
+              </div>
+              <h3 className="text-2xl font-extrabold text-white">PowerPoint PPTX Compressor</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Shrink bloated multi-hundred megabyte slide decks to under 25MB email limits without stripping animations, speaker notes, or sharp typography.
+              </p>
+            </div>
+            <Link
+              to="/compress-pptx/"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-orange-700 text-white font-bold text-sm hover:bg-orange-800 transition-colors w-full sm:w-auto self-start"
+            >
+              <span>Compress PowerPoint Free</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          <div className="space-y-4 text-center md:text-left">
-            <div className="w-10 h-10 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center mx-auto md:mx-0">
-              2
+          <div className="glass-card p-7 rounded-3xl flex flex-col justify-between space-y-6 border-indigo-500/20">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                  <RotateCw className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full">
+                  New Visual Grid Tools
+                </span>
+              </div>
+              <h3 className="text-2xl font-extrabold text-white">Rotate, Watermark & Photos to PDF</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Turn sideways scans permanently with live thumbnails, stamp CONFIDENTIAL/page numbers, or bundle JPG/PNG receipts straight into clean PDFs.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Link to="/rotate-pdf/" className="px-3.5 py-2 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-colors flex items-center gap-1.5">
+                  <RotateCw className="w-3.5 h-3.5" /> Rotate PDF
+                </Link>
+                <Link to="/jpg-to-pdf/" className="px-3.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-bold hover:bg-emerald-500/20 transition-colors flex items-center gap-1.5">
+                  <FileImage className="w-3.5 h-3.5" /> JPG to PDF
+                </Link>
+                <Link to="/watermark-pdf/" className="px-3.5 py-2 rounded-xl bg-rose-500/10 text-rose-400 text-xs font-bold hover:bg-rose-500/20 transition-colors flex items-center gap-1.5">
+                  <Stamp className="w-3.5 h-3.5" /> Watermark PDF
+                </Link>
+              </div>
             </div>
-            <h3 className="text-base font-bold text-white">Instant In-Browser Processing</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Your browser memory executes the conversion or compression locally. No network waiting and zero data sent to external servers.
-            </p>
-          </div>
-
-          <div className="space-y-4 text-center md:text-left">
-            <div className="w-10 h-10 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center mx-auto md:mx-0">
-              3
-            </div>
-            <h3 className="text-base font-bold text-white">Download Clean Result</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Save your newly compressed, merged, or converted document with original formatting preserved and zero watermarks.
-            </p>
           </div>
         </div>
       </section>
 
-      {/* ─── 6. LATEST HELPFUL ARTICLES ───────────────────────────────────── */}
+      {/* ─── 7. LATEST HELPFUL ARTICLES ───────────────────────────────────── */}
       <section className="max-w-6xl mx-auto space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
@@ -428,38 +628,42 @@ export default function Home() {
               <BookOpen className="w-4 h-4 text-blue-400" />
               <span>Guides & Tutorials</span>
             </div>
-            <h2 className="text-3xl font-extrabold text-white">Latest Helpful Articles</h2>
+            <h2 className="text-3xl font-extrabold text-white font-display">Latest Helpful Articles</h2>
           </div>
-          <Link 
-            to="/blog/" 
-            className="text-sm font-semibold text-primary hover:text-primary/80 flex items-center gap-1.5 self-start sm:self-auto"
+          <Link
+            to="/blog/"
+            className="text-sm font-semibold text-primary hover:underline flex items-center gap-1.5 self-start sm:self-auto"
           >
-            <span>Read All Guides</span>
+            <span>Read All {blogPosts.length} Guides</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         <div className="grid md:grid-cols-3 gap-6">
-          {latestArticles.map(post => (
+          {latestArticles.map((post) => (
             <Link
               key={post.slug}
               to={`/blog/${post.slug}/`}
-              className="group p-6 rounded-2xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-primary/40 transition-all flex flex-col justify-between"
+              className="group glass-card rounded-2xl overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
-                  <span className="text-primary font-semibold">{post.category}</span>
-                  <span>{post.readTime}</span>
+                <div className="h-28 px-6 py-4 bg-gradient-to-br from-blue-500/15 via-indigo-500/10 to-purple-500/10 border-b border-white/10 flex flex-col justify-between">
+                  <span className="self-start text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/15 text-primary">
+                    {post.category}
+                  </span>
+                  <span className="text-xs font-semibold text-muted-foreground">{post.readTime}</span>
                 </div>
-                <h3 className="text-base font-bold text-white group-hover:text-primary transition-colors leading-snug">
-                  {post.title}
-                </h3>
-                <p className="text-xs text-muted-foreground mt-2 line-clamp-3 leading-relaxed">
-                  {post.metaDescription}
-                </p>
+                <div className="p-6">
+                  <h3 className="text-base font-bold text-white group-hover:text-primary transition-colors leading-snug">
+                    {post.title}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-2 line-clamp-3 leading-relaxed">
+                    {post.metaDescription}
+                  </p>
+                </div>
               </div>
 
-              <div className="pt-4 mt-6 border-t border-white/5 flex items-center justify-between text-xs text-primary font-semibold">
+              <div className="px-6 py-4 border-t border-white/10 flex items-center justify-between text-xs text-primary font-bold">
                 <span>Read Full Guide</span>
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </div>
@@ -468,12 +672,12 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── 7. FAQ SECTION ────────────────────────────────────────────────── */}
+      {/* ─── 8. FAQ SECTION ────────────────────────────────────────────────── */}
       <section className="max-w-4xl mx-auto space-y-8">
         <div className="text-center space-y-3">
-          <h2 className="text-3xl font-extrabold text-white">Frequently Asked Questions</h2>
+          <h2 className="text-3xl font-extrabold text-white font-display">Frequently Asked Questions</h2>
           <p className="text-sm text-muted-foreground max-w-lg mx-auto">
-            Everything you need to know about our browser-based tools and privacy architecture.
+            Everything you need to know about our privacy-first browser architecture.
           </p>
         </div>
 
@@ -481,19 +685,22 @@ export default function Home() {
           {faqs.map((faq, index) => {
             const isOpen = openFaq === index;
             return (
-              <div 
-                key={index}
-                className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden transition-colors"
-              >
+              <div key={index} className="rounded-2xl glass-card overflow-hidden">
                 <button
+                  type="button"
                   onClick={() => setOpenFaq(isOpen ? null : index)}
+                  aria-expanded={isOpen}
                   className="w-full p-5 text-left flex items-center justify-between gap-4 font-semibold text-white text-base hover:text-primary transition-colors"
                 >
                   <span>{faq.q}</span>
-                  {isOpen ? <ChevronUp className="w-5 h-5 text-primary shrink-0" /> : <ChevronDown className="w-5 h-5 text-muted-foreground shrink-0" />}
+                  {isOpen ? (
+                    <ChevronUp className="w-5 h-5 text-primary shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-5 h-5 text-muted-foreground shrink-0" />
+                  )}
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-5 text-sm text-muted-foreground leading-relaxed border-t border-white/5 pt-3">
+                  <div className="px-5 pb-5 text-sm text-muted-foreground leading-relaxed border-t border-white/10 pt-3">
                     {faq.a}
                   </div>
                 )}
@@ -503,25 +710,24 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── 8. BOTTOM CTA BANNER ─────────────────────────────────────────── */}
-      <section className="max-w-6xl mx-auto p-8 sm:p-12 rounded-3xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-transparent to-blue-500/[0.08] text-center space-y-6">
-        <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
+      {/* ─── 9. BOTTOM CTA BANNER ──────────────────────────────────────────── */}
+      <section className="max-w-6xl mx-auto p-8 sm:p-12 rounded-3xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-indigo-500/[0.05] to-rose-500/[0.06] text-center space-y-6">
+        <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-display">
           Ready to Work Faster and Keep Your Documents Private?
         </h2>
         <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
-          No sign-ups, no software installs, and zero files sent to remote servers. Choose a tool and start immediately.
+          No sign-ups, no desktop installs, and zero files sent to remote servers. Pick a tool and start immediately.
         </p>
         <div>
           <Link
             to="/all-tools/"
-            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary/90 transition-all shadow-xl shadow-primary/25"
+            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-primary text-white font-bold text-sm hover:bg-primary/90 transition-all shadow-xl shadow-primary/25"
           >
-            <span>Browse All 16 Tools Free</span>
+            <span>Browse All {ALL_TOOLS.length} Free Tools</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
-
     </div>
   );
 }

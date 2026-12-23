@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Zap, Merge, Scissors, FileDown } from 'lucide-react';
+import { Zap, Merge, Scissors, FileDown, Download } from 'lucide-react';
 import SEO, { buildFAQSchema } from '../components/SEO';
 import FAQSection from '../components/FAQSection';
 import RelatedTools from '../components/RelatedTools';
@@ -39,11 +38,9 @@ export default function PdfEditor() {
   const tabParam = searchParams.get('tab');
   const validTabs = ['converter', 'merger', 'splitter', 'compressor'];
   const activeTab = tabParam && validTabs.includes(tabParam) ? tabParam : 'converter';
-  const [status, setStatus] = useState({ type: null, message: '' }); // null | 'loading' | 'success' | 'error'
 
   const handleTabChange = (tabId) => {
     setSearchParams({ tab: tabId });
-    setStatus({ type: null, message: '' });
   };
 
   const tabs = [
@@ -53,33 +50,16 @@ export default function PdfEditor() {
     { id: 'compressor', name: 'PDF Compressor', icon: FileDown },
   ];
 
-  // File upload states removed since converter tab is now just links
-
   const converterOptions = [
-    { format: 'DOCX', path: '/pdf-to-word', label: 'PDF → Word', description: 'Convert PDF to editable Word document', icon: '📝' },
-    { format: 'WORD_TO_PDF', path: '/word-to-pdf', label: 'Word → PDF', description: 'Convert Word document to PDF', icon: '📄' },
-    { format: 'PPTX', path: '/pdf-to-pptx', label: 'PDF → PowerPoint', description: 'Smart slide layout from PDF structure', icon: '📊' },
-    { format: 'PPTX_TO_PDF', path: '/pptx-to-pdf', label: 'PowerPoint → PDF', description: 'Convert PowerPoint slides to PDF', icon: '🎴' },
-    { format: 'PNG', path: '/pdf-to-png', label: 'PDF → PNG', description: 'High-quality lossless images inside ZIP', icon: '🖼️' },
-    { format: 'JPG', path: '/pdf-to-jpg', label: 'PDF → JPG', description: 'Compressed JPEG images inside ZIP', icon: '🗜️' },
+    { format: 'DOCX', path: '/pdf-to-word/', label: 'PDF → Word', description: 'Convert PDF to editable Word document', icon: '📝' },
+    { format: 'WORD_TO_PDF', path: '/word-to-pdf/', label: 'Word → PDF', description: 'Convert Word document to PDF', icon: '📄' },
+    { format: 'JPG_TO_PDF', path: '/jpg-to-pdf/', label: 'JPG → PDF', description: 'Convert JPG, PNG & WebP photos to PDF', icon: '📷' },
+    { format: 'PPTX', path: '/pdf-to-pptx/', label: 'PDF → PowerPoint', description: 'Smart slide layout from PDF structure', icon: '📊' },
+    { format: 'PPTX_TO_PDF', path: '/pptx-to-pdf/', label: 'PowerPoint → PDF', description: 'Convert PowerPoint slides to PDF', icon: '🎴' },
+    { format: 'PNG', path: '/pdf-to-png/', label: 'PDF → PNG', description: 'High-quality lossless images inside ZIP', icon: '🖼️' },
+    { format: 'JPG', path: '/pdf-to-jpg/', label: 'PDF → JPG', description: 'Compressed JPEG images inside ZIP', icon: '🗜️' },
+    { format: 'ROTATE', path: '/rotate-pdf/', label: 'Rotate PDF', description: 'Rotate or remove PDF pages permanently', icon: '🔄' },
   ];
-
-  const StatusBar = () => {
-    if (!status.type) return null;
-    const colors = {
-      loading: 'bg-blue-500/10 border-blue-500/30 text-blue-300',
-      success: 'bg-green-500/10 border-green-500/30 text-green-300',
-      error: 'bg-red-500/10 border-red-500/30 text-red-300',
-    };
-    return (
-      <div className={`flex items-center gap-3 p-4 rounded-lg border text-sm ${colors[status.type]}`}>
-        {status.type === 'loading' && <Loader className="w-4 h-4 animate-spin shrink-0" />}
-        {status.type === 'success' && <CheckCircle className="w-4 h-4 shrink-0" />}
-        {status.type === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
-        <span>{status.message}</span>
-      </div>
-    );
-  };
 
   const renderConverterTab = () => (
     <div className="space-y-6">

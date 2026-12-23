@@ -1,26 +1,41 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FileUp, CheckCircle, AlertCircle, Loader, FileText } from 'lucide-react';
 import { convertWordToPdf } from '../../utils/wordConverter';
+import { useFileTransfer } from '../../context/FileTransferContext';
+
+function isWordFile(f) {
+  return f && f.size > 0 && (
+    f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    f.name.toLowerCase().endsWith('.docx') ||
+    f.name.toLowerCase().endsWith('.doc')
+  );
+}
 
 export default function WordToPdfTool() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: null, message: '' });
 
-  const handleFileChange = (e) => {
-    const uploaded = e.target.files[0];
-    if (uploaded && (uploaded.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || uploaded.name.endsWith('.docx') || uploaded.name.endsWith('.doc'))) {
+  const selectFile = (uploaded) => {
+    if (isWordFile(uploaded)) {
       setFile(uploaded);
       setStatus({ type: null, message: '' });
+    } else if (uploaded) {
+      setStatus({ type: 'error', message: 'Please select a valid, non-empty Word (.docx or .doc) file.' });
     }
   };
 
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find(isWordFile);
+    if (transferred) selectFile(transferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFileChange = (e) => selectFile(e.target.files[0]);
+
   const handleDrop = (e) => {
     e.preventDefault();
-    const uploaded = e.dataTransfer.files[0];
-    if (uploaded && (uploaded.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || uploaded.name.endsWith('.docx') || uploaded.name.endsWith('.doc'))) {
-      setFile(uploaded);
-      setStatus({ type: null, message: '' });
-    }
+    selectFile(e.dataTransfer.files[0]);
   };
 
   const handleConvert = async () => {

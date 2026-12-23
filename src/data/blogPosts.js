@@ -749,6 +749,114 @@ For almost every standard PowerPoint presentation, running it through [PdfNest's
       { q: 'How do I email a PowerPoint file larger than 25MB?', a: 'Run the file through PdfNest\'s Recommended or High compression mode to reduce the file size below 20MB, or export the slides to a compressed PDF document.' },
       { q: 'Is it safe to compress confidential corporate pitch decks online?', a: 'With PdfNest, yes. Your files never leave your computer or get uploaded to third-party cloud servers. All processing happens locally in your browser memory.' },
     ]
+  },
+  {
+    slug: 'how-to-reduce-pdf-file-size-for-email',
+    title: 'How to Reduce PDF Size Under 1MB, 5MB, or 25MB for Email in 2026',
+    metaDescription: 'Struggling with an oversized PDF that refuses to attach to Gmail or Outlook? Follow these quick ways to shrink PDF files below email attachment limits for free.',
+    keywords: 'reduce pdf size for email, compress pdf under 1mb, compress pdf for gmail, email attachment size limit, make pdf smaller for email',
+    publishDate: '2026-11-28',
+    category: 'PDF Tips',
+    tags: ['PDF', 'Email', 'Compression', 'File Size'],
+    readTime: '5 min read',
+    sections: [
+      {
+        heading: 'Why Email Providers Reject Large PDF Attachments',
+        content: `Gmail, Outlook, Yahoo Mail, and corporate SMTP servers cap outgoing attachments at **20MB to 25MB** (and university or job portals often impose strict **2MB to 5MB** limits).
+
+If your scanned contract or image-heavy report hits 30MB, clicking send triggers an immediate bounce. Instead of sending messy Google Drive links with expiring permissions, you can shrink the file cleanly in seconds.`
+      },
+      {
+        heading: 'Step 1: Shrink PDF Size Directly in Your Browser',
+        content: `Open [PdfNest Compress PDF](/compress-pdf/) and drop in your oversized file. Choose:
+- **Recommended Mode** to bring most 30MB–60MB documents comfortably below Gmail's 25MB limit while preserving crisp diagrams.
+- **High Compression Mode** to push multi-page scans under 5MB or 2MB for strict web portals.
+
+All optimization runs 100% client-side in your browser — contracts, tax returns, and resumes never touch an external cloud server.`
+      },
+      {
+        heading: 'Step 2: Split Multi-Chapter Reports When Every Megabyte Counts',
+        content: `If you have a 150-page manual and your recipient only needs chapters 2 and 3, use [PdfNest Split PDF](/split-pdf/) to extract only the relevant page range before compressing. Combining page extraction with smart compression often trims size by over 85%.`
+      },
+      {
+        heading: 'Email Attachment Caps by Provider',
+        content: `| Provider / Portal Type | Attachment Limit | Recommended Tool Action |
+|---|---|---|
+| Gmail | 25 MB | Recommended Compression |
+| Microsoft Outlook | 20 MB | Recommended / High Compression |
+| Job / Govt Portals | 2 MB – 5 MB | High Compression or Split Pages |
+| PowerPoint Pitch Decks | 20 MB | [Compress PPTX](/compress-pptx/) |`
+      }
+    ],
+    faqs: [
+      { q: 'What is the maximum PDF attachment size in Gmail?', a: 'Gmail allows up to 25 MB per email across all attachments combined. Use PdfNest Compress PDF to shrink documents comfortably below 20 MB before sending.' },
+      { q: 'Will text inside my PDF turn blurry after email compression?', a: 'Using Recommended mode preserves comfortable readability for screens and printing while trimming unnecessary image pixel density.' },
+    ]
+  },
+  {
+    slug: 'how-to-convert-jpg-images-to-pdf-free',
+    title: 'How to Convert JPG & PNG Photos Into One Clean PDF Online Free',
+    metaDescription: 'Turn JPG, PNG, and WebP photos, scanned receipts, or homework pages into a structured multi-page A4 or Letter PDF without watermarks or server uploads.',
+    keywords: 'jpg to pdf, image to pdf, convert photos to pdf free, png to pdf, combine images into pdf online',
+    publishDate: '2026-12-05',
+    category: 'Tutorials',
+    tags: ['JPG to PDF', 'Images', 'PDF Conversion'],
+    readTime: '4 min read',
+    sections: [
+      {
+        heading: 'Why Bundle Photos Into a Single PDF?',
+        content: `Sending five loose phone photos of a signed contract, invoice receipts, or scanned assignment pages looks disorganized — and portrait vs landscape rotations often confuse reviewers.
+
+Converting multiple JPG, PNG, or WebP images into a single ordered PDF produces a universal, lightweight document that opens identically on Windows, macOS, iOS, and Android.`
+      },
+      {
+        heading: 'How to Convert Photos to PDF Using PdfNest',
+        content: `1. Open the [JPG to PDF Converter](/jpg-to-pdf/).
+2. Select or drag multiple **.JPG, .PNG, or .WebP** images at once.
+3. Use the reorder arrows to put pages into exact chronological order.
+4. Pick your layout: **A4**, **US Letter**, or **Fit to Image (Original Resolution)**.
+5. Click **Convert Images to PDF** to download your combined file instantaneously with zero watermarks.`
+      },
+      {
+        heading: 'Bonus Tip: Shrink Huge Photos Before Printing or Emailing',
+        content: `If you shot photos with a high-megapixel phone camera and the PDF still feels large, optimize your images first with [PdfNest Image Compressor](/image-compressor/) or run the resulting document through [Compress PDF](/compress-pdf/).`
+      }
+    ],
+    faqs: [
+      { q: 'Can I mix PNG screenshots and JPG photos in one PDF?', a: 'Yes! PdfNest lets you upload JPG, JPEG, PNG, and WebP images together and merges them cleanly in your chosen order.' },
+      { q: 'Are my photos stored on PdfNest servers?', a: 'No. Every canvas conversion happens locally inside your browser tab memory with zero server uploads.' },
+    ]
+  },
+  {
+    slug: 'how-to-rotate-and-watermark-pdf-pages-online',
+    title: 'How to Permanently Rotate Sideways Scans & Stamp PDF Watermarks Free',
+    metaDescription: 'Fix upside-down scanned PDF pages forever and add crisp CONFIDENTIAL stamps or footer page numbers without Adobe Acrobat.',
+    keywords: 'rotate pdf permanently, turn pdf pages, watermark pdf free, add page numbers to pdf online',
+    publishDate: '2026-12-12',
+    category: 'Tutorials',
+    tags: ['Rotate PDF', 'Watermark PDF', 'Editing'],
+    readTime: '5 min read',
+    sections: [
+      {
+        heading: 'Why Rotating Inside a Viewer Does Not Save Changes',
+        content: `Many people press "Rotate View" inside Chrome or macOS Preview, hit Ctrl+S, and send the file — only for the client to still see upside-down pages. That happens because most PDF readers only rotate the temporary viewing viewport without writing permanent orientation metadata back into the file.`
+      },
+      {
+        heading: 'Fix Orientation Permanently in Seconds',
+        content: `Use [PdfNest Rotate PDF](/rotate-pdf/) to visually inspect every page thumbnail:
+- Turn individual sideways pages 90° left or right without touching normal pages.
+- Delete unwanted blank cover sheets in the exact same step.
+- Export cleanly using lossless vector matrix rotation so fonts never blur.`
+      },
+      {
+        heading: 'Protect Drafts With Watermarks & Page Numbers',
+        content: `Sharing an early proposal or confidential NDA? Open [PdfNest Watermark PDF](/watermark-pdf/) to stamp diagonal "CONFIDENTIAL" or "DRAFT" text with adjustable opacity alongside clean centered **"Page X of Y"** numbering — all offline inside your browser.`
+      }
+    ],
+    faqs: [
+      { q: 'Will rotating PDF pages make vector text blurry?', a: 'No. PdfNest writes the rotation flag directly into the PDF structure without rasterizing pages, preserving 100% vector sharpness.' },
+      { q: 'Can I add page numbers without a diagonal watermark?', a: 'Yes! Simply leave the watermark input blank in Watermark PDF and keep Page Numbers enabled.' },
+    ]
   }
 ];
 

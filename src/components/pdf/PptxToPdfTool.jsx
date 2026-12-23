@@ -1,8 +1,10 @@
-import { useState, useCallback, useRef } from 'react';
-import { FileUp, CheckCircle, AlertCircle, Loader, Presentation, X, Download, RefreshCw } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { FileUp, CheckCircle, AlertCircle, Loader, Presentation, X, RefreshCw } from 'lucide-react';
 import { convertPptxToPdf } from '../../utils/pptxConverter';
+import { useFileTransfer } from '../../context/FileTransferContext';
 
 export default function PptxToPdfTool() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: null, message: '' });
   const [progress, setProgress] = useState(0);
@@ -11,12 +13,24 @@ export default function PptxToPdfTool() {
   const fileInputRef = useRef(null);
 
   const isValidFile = (f) => {
-    return f && (
+    return f && f.size > 0 && (
       f.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
-      f.name.endsWith('.pptx') ||
-      f.name.endsWith('.ppt')
+      f.name.toLowerCase().endsWith('.pptx') ||
+      f.name.toLowerCase().endsWith('.ppsx') ||
+      f.name.toLowerCase().endsWith('.ppt')
     );
   };
+
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find(isValidFile);
+    if (transferred) {
+      setFile(transferred);
+      setStatus({ type: null, message: '' });
+      setConvertedUrl(null);
+      setProgress(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleFileChange = (e) => {
     const uploaded = e.target.files[0];

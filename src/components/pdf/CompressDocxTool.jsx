@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import JSZip from 'jszip';
-import { FileDown, CheckCircle, AlertCircle, Loader } from 'lucide-react';
+import { FileDown, CheckCircle, AlertCircle, Loader, ShieldCheck } from 'lucide-react';
+import { useFileTransfer } from '../../context/FileTransferContext';
 
 /**
  * CompressDocxTool
@@ -13,6 +14,7 @@ import { FileDown, CheckCircle, AlertCircle, Loader } from 'lucide-react';
  * Everything runs locally in the browser — no files are uploaded.
  */
 export default function CompressDocxTool() {
+  const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [compressionLevel, setCompressionLevel] = useState('recommended');
   const [status, setStatus] = useState({ type: null, message: '' });
@@ -21,14 +23,22 @@ export default function CompressDocxTool() {
   const accept = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
   const setFileFromUpload = (f) => {
-    if (f && (f.name.endsWith('.docx') || f.type.includes('wordprocessingml'))) {
+    if (f && f.size > 0 && (f.name.toLowerCase().endsWith('.docx') || f.type.includes('wordprocessingml'))) {
       setFile(f);
       setResultSize(null);
       setStatus({ type: null, message: '' });
     } else if (f) {
-      setStatus({ type: 'error', message: 'Please select a valid .docx file.' });
+      setStatus({ type: 'error', message: 'Please select a valid, non-empty .docx file.' });
     }
   };
+
+  useEffect(() => {
+    const transferred = consumeTransferredFiles().find(
+      (f) => f && f.size > 0 && (f.name.toLowerCase().endsWith('.docx') || f.type.includes('wordprocessingml'))
+    );
+    if (transferred) setFileFromUpload(transferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleFileChange = (e) => setFileFromUpload(e.target.files[0]);
 
