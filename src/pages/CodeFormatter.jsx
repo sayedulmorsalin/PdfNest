@@ -30,34 +30,59 @@ const faqs = [
 export default function CodeFormatter() {
   const [code, setCode] = useState('function hello() {\n  console.log("Welcome to PdfNest");\n}');
   const [language, setLanguage] = useState('javascript');
+  const [formatting, setFormatting] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const formatCode = () => {
+  const formatCode = async () => {
+    if (!code.trim()) {
+      setError('Please enter code to format.');
+      return;
+    }
+
+    setFormatting(true);
+    setError('');
+
     try {
-      let formatted = code;
-      
-      if (language === 'javascript' || language === 'json') {
+      if (language === 'json') {
         const parsed = JSON.parse(code);
-        formatted = JSON.stringify(parsed, null, 2);
-      } else if (language === 'html' || language === 'xml') {
-        // Simple HTML formatting
-        formatted = code
-          .replace(/></g, '>\n<')
-          .replace(/>\n</g, '>\n  <');
-      } else if (language === 'css') {
-        // Simple CSS formatting
-        formatted = code
-          .replace(/\{/g, ' {\n  ')
-          .replace(/;/g, ';\n  ')
-          .replace(/\}/g, '\n}')
-          .replace(/\n\s*\n/g, '\n');
+        setCode(JSON.stringify(parsed, null, 2));
+        return;
       }
-      
-      setCode(formatted);
-      setError('');
+
+      const prettier = (await import('prettier/standalone')).default;
+
+      if (language === 'javascript') {
+        const [babelPlugin, estreePlugin] = await Promise.all([
+          import('prettier/plugins/babel'),
+          import('prettier/plugins/estree'),
+        ]);
+        const formatted = await prettier.format(code, {
+          parser: 'babel',
+          plugins: [babelPlugin.default || babelPlugin, estreePlugin.default || estreePlugin],
+          semi: true,
+          singleQuote: true,
+        });
+        setCode(formatted.trimEnd());
+      } else if (language === 'html') {
+        const htmlPlugin = await import('prettier/plugins/html');
+        const formatted = await prettier.format(code, {
+          parser: 'html',
+          plugins: [htmlPlugin.default || htmlPlugin],
+        });
+        setCode(formatted.trimEnd());
+      } else if (language === 'css') {
+        const postcssPlugin = await import('prettier/plugins/postcss');
+        const formatted = await prettier.format(code, {
+          parser: 'css',
+          plugins: [postcssPlugin.default || postcssPlugin],
+        });
+        setCode(formatted.trimEnd());
+      }
     } catch (e) {
-      setError(`Error: ${e.message}`);
+      setError(`Formatting error: ${e.message}`);
+    } finally {
+      setFormatting(false);
     }
   };
 
@@ -200,10 +225,11 @@ export default function CodeFormatter() {
         <div className="flex flex-wrap gap-3">
           <button
             onClick={formatCode}
-            className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold transition-all shadow-lg shadow-orange-500/20"
+            disabled={formatting}
+            className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-orange-700 hover:bg-orange-800 disabled:opacity-50 text-white font-bold transition-all shadow-lg shadow-orange-500/20"
           >
-            <Wand2 className="w-4 h-4" /> 
-            Format
+            <Wand2 className="w-4 h-4" />
+            {formatting ? 'Formatting...' : 'Format'}
           </button>
           <button
             onClick={minifyCode}
