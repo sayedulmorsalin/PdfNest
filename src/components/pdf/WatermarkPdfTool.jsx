@@ -90,7 +90,25 @@ export default function WatermarkPdfTool() {
 
         if (stamp) {
           const textW = fontBold.widthOfTextAtSize(stamp, fontSize);
-          if (position === 'diagonal') {
+          if (position === 'tiled') {
+            const tileSize = Math.min(fontSize, 28);
+            const tileW = fontBold.widthOfTextAtSize(stamp, tileSize);
+            for (let row = 0; row < 3; row++) {
+              for (let col = 0; col < 2; col++) {
+                const cx = ((col + 0.5) / 2) * width;
+                const cy = ((row + 0.5) / 3) * height;
+                page.drawText(stamp, {
+                  x: cx - (tileW / 2) * 0.707,
+                  y: cy - (tileW / 2) * 0.707,
+                  size: tileSize,
+                  font: fontBold,
+                  color: textRgb,
+                  opacity,
+                  rotate: degrees(45),
+                });
+              }
+            }
+          } else if (position === 'diagonal') {
             const angleRad = Math.PI / 4;
             const cos = Math.cos(angleRad);
             const sin = Math.sin(angleRad);
@@ -150,7 +168,7 @@ export default function WatermarkPdfTool() {
         }
       });
 
-      const outBytes = await pdfDoc.save();
+      const outBytes = await pdfDoc.save({ useObjectStreams: true });
       const blob = new Blob([outBytes], { type: 'application/pdf' });
       const outName = `watermarked_${file.name}`;
 
@@ -273,6 +291,7 @@ export default function WatermarkPdfTool() {
                     className="w-full rounded-xl px-3 py-2.5 text-sm border border-white/10 bg-white/5 text-white outline-none focus:border-primary"
                   >
                     <option value="diagonal">Diagonal Across Center (45°)</option>
+                    <option value="tiled">Tiled Security Pattern (2×3 Grid)</option>
                     <option value="center">Horizontal Center</option>
                     <option value="top">Header Stamp (Top)</option>
                     <option value="bottom">Footer Stamp (Bottom)</option>

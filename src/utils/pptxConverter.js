@@ -44,10 +44,11 @@ export async function convertPptxToPdf(file, onProgress) {
     onProgress(`Rendering ${count} slide${count > 1 ? 's' : ''} at high resolution...`);
 
     let doc = null;
-    const scale = 2;
+    const scale = count <= 15 ? 3 : 2.5;
+    const usePng = count <= 12;
 
     for (let i = 0; i < count; i++) {
-      onProgress(`Rendering slide ${i + 1} of ${count}...`);
+      onProgress(`Rendering slide ${i + 1} of ${count} at high DPI...`);
 
       const pageInfo = await viewer.getPageInfo(i);
       const widthPt = pageInfo.width;
@@ -56,6 +57,8 @@ export async function convertPptxToPdf(file, onProgress) {
       const blob = await viewer.renderPage(i, {
         scale,
         format: 'blob',
+        imageType: usePng ? 'image/png' : 'image/jpeg',
+        ...(usePng ? {} : { quality: 0.95 }),
         force: true,
       });
 
@@ -73,7 +76,7 @@ export async function convertPptxToPdf(file, onProgress) {
         doc.addPage([widthPt, heightPt], orientation);
       }
 
-      doc.addImage(imgDataUrl, 'JPEG', 0, 0, widthPt, heightPt, undefined, 'FAST');
+      doc.addImage(imgDataUrl, usePng ? 'PNG' : 'JPEG', 0, 0, widthPt, heightPt, undefined, 'MEDIUM');
     }
 
     onProgress('Finalizing PDF document...');
@@ -99,7 +102,7 @@ export async function convertPptxToPdf(file, onProgress) {
  * 1) Tries local server LibreOffice Impress / Office COM (/api/convert/pdf-to-pptx)
  * 2) Falls back to browser PptxGenJS text hierarchy extraction
  */
-export async function convertPdfToPptx(file, onProgress) {
+export async function convertPdfToPptx(file, onProgress, mode = 'editable') {
   onProgress('Starting PDF to PowerPoint conversion...');
 
   // Try server engine first
@@ -107,7 +110,7 @@ export async function convertPdfToPptx(file, onProgress) {
   if (serverResult) return serverResult;
 
   // Browser-based fallback
-  return convertPdfToPptxBrowser(file, onProgress);
+  return convertPdfToPptxBrowser(file, onProgress, mode);
 }
 
 function blobToDataUrl(blob) {

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFNumber, PDFRawStream } from 'pdf-lib';
 import { pdfjsLib, configurePdfWorker } from '../../utils/pdfWorker';
 import { jsPDF } from 'jspdf';
 import { FileDown, CheckCircle, AlertCircle, Loader, ShieldCheck, ArrowRight, Download } from 'lucide-react';
@@ -10,13 +10,52 @@ function isPdfFile(f) {
   return f && f.size > 0 && (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
 }
 
+async function recompressJpegBytes(jpegBytes, maxDim, quality) {
+  const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    let w = img.naturalWidth;
+    let h = img.naturalHeight;
+    if (!w || !h) return null;
+    if (maxDim && (w > maxDim || h > maxDim)) {
+      const ratio = Math.min(maxDim / w, maxDim / h);
+      w = Math.max(1, Math.round(w * ratio));
+      h = Math.max(1, Math.round(h * ratio));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const outBlob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', quality));
+    if (!outBlob) return null;
+    const buf = new Uint8Array(await outBlob.arrayBuffer());
+    if (buf.length >= jpegBytes.length) return null;
+    return { bytes: buf, width: w, height: h };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export default function CompressTool() {
   const navigate = useNavigate();
   const { consumeTransferredFiles, setTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [compressionLevel, setCompressionLevel] = useState('recommended'); // 'low' | 'recommended' | 'high'
+  const [compressionMode, setCompressionMode] = useState('smart'); // 'smart' (vector-safe) | 'flatten' (high-DPI raster)
   const [status, setStatus] = useState({ type: null, message: '' });
-  const [resultInfo, setResultInfo] = useState(null); // { url, blob, name, size }
+  const [resultInfo, setResultInfo] = useState(null); // { url, blob, name, size, strategy }
   const [isDragOver, setIsDragOver] = useState(false);
 
   useEffect(() => {
@@ -67,81 +106,111 @@ export default function CompressTool() {
       configurePdfWorker();
       const arrayBuffer = await file.arrayBuffer();
 
-      // 1. Structural lossless pass with pdf-lib (removes unused objects & packs object streams)
-      let losslessBlob = null;
+      const presets = {
+        low: { imgMaxDim: 2400, imgQuality: 0.88, scale: 2.8, rasterQuality: 0.90 },
+        recommended: { imgMaxDim: 1800, imgQuality: 0.76, scale: 2.2, rasterQuality: 0.82 },
+        high: { imgMaxDim: 1280, imgQuality: 0.62, scale: 1.75, rasterQuality: 0.72 },
+      };
+      const cfg = presets[compressionLevel] || presets.recommended;
+
+      // 1. Vector-preserving in-place image stream compression + object stream repack
+      let smartBlob = null;
+      let recompressedCount = 0;
       try {
         const pdfLibDoc = await PDFDocument.load(arrayBuffer.slice(0), { ignoreEncryption: true });
-        const losslessBytes = await pdfLibDoc.save({ useObjectStreams: true, addDefaultPage: false });
-        losslessBlob = new Blob([losslessBytes], { type: 'application/pdf' });
-      } catch {
-        // Ignore structural fallback error if PDF.js handles it cleanly
-      }
-
-      // 2. Rasterized compression pass preserving exact per-page dimensions & orientation
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
-      const numPages = pdf.numPages;
-
-      let scale = 1.15;
-      let quality = 0.58;
-
-      if (compressionLevel === 'high') {
-        scale = 0.85;
-        quality = 0.42;
-      } else if (compressionLevel === 'low') {
-        scale = 1.65;
-        quality = 0.78;
-      }
-
-      let doc = null;
-
-      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-        setStatus({
-          type: 'loading',
-          message: `Compressing page ${pageNum} of ${numPages}...`,
-        });
-
-        const page = await pdf.getPage(pageNum);
-        const baseVp = page.getViewport({ scale: 1.0 });
-        const widthPt = Math.max(72, baseVp.width);
-        const heightPt = Math.max(72, baseVp.height);
-        const orientation = widthPt > heightPt ? 'l' : 'p';
-
-        const viewport = page.getViewport({ scale });
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
-
-        // Fill white canvas before rendering so transparent PDFs convert cleanly to JPEG
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-
-        await page.render({
-          canvasContext: context,
-          viewport: viewport,
-        }).promise;
-
-        const imgData = canvas.toDataURL('image/jpeg', quality);
-        if (pageNum === 1) {
-          doc = new jsPDF({
-            orientation,
-            unit: 'pt',
-            format: [widthPt, heightPt],
-            compress: true,
-          });
-        } else {
-          doc.addPage([widthPt, heightPt], orientation);
+        const objects = pdfLibDoc.context.enumerateIndirectObjects();
+        for (const [, obj] of objects) {
+          if (!(obj instanceof PDFRawStream)) continue;
+          const dict = obj.dict;
+          const subtype = dict.get(PDFName.of('Subtype'));
+          const filter = dict.get(PDFName.of('Filter'));
+          if (
+            subtype === PDFName.of('Image') &&
+            filter === PDFName.of('DCTDecode') &&
+            !dict.has(PDFName.of('SMask')) &&
+            !dict.has(PDFName.of('Mask')) &&
+            obj.contents.length > 20000
+          ) {
+            const optimized = await recompressJpegBytes(obj.contents, cfg.imgMaxDim, cfg.imgQuality);
+            if (optimized) {
+              obj.contents = optimized.bytes;
+              dict.set(PDFName.of('Width'), PDFNumber.of(optimized.width));
+              dict.set(PDFName.of('Height'), PDFNumber.of(optimized.height));
+              dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceRGB'));
+              dict.set(PDFName.of('BitsPerComponent'), PDFNumber.of(8));
+              dict.set(PDFName.of('Length'), PDFNumber.of(optimized.bytes.length));
+              dict.delete(PDFName.of('DecodeParms'));
+              recompressedCount++;
+            }
+          }
         }
-        doc.addImage(imgData, 'JPEG', 0, 0, widthPt, heightPt, undefined, 'FAST');
+        const smartBytes = await pdfLibDoc.save({ useObjectStreams: true, addDefaultPage: false });
+        smartBlob = new Blob([smartBytes], { type: 'application/pdf' });
+      } catch {
+        // Ignore and fall back to rasterizer below
       }
 
-      setStatus({ type: 'loading', message: 'Comparing output sizes & keeping smallest PDF...' });
-      const rasterBlob = doc.output('blob');
+      // 2. Determine whether to run high-DPI raster pass
+      const smartReducedEnough = smartBlob && smartBlob.size < file.size * 0.9;
+      let finalBlob = smartBlob;
+      let usedStrategy = recompressedCount > 0 ? 'Vector-Safe Image Optimization' : 'Lossless Structure Pack';
 
-      // Prefer whichever output is smallest; avoid returning bloated raster PDF for tiny text-only PDFs
-      let finalBlob = rasterBlob;
-      if (losslessBlob && losslessBlob.size < rasterBlob.size && rasterBlob.size >= file.size) {
-        finalBlob = losslessBlob;
+      if (compressionMode === 'flatten' || (!smartReducedEnough && file.size > 150000)) {
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+        const numPages = pdf.numPages;
+        let doc = null;
+
+        for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+          setStatus({
+            type: 'loading',
+            message: `Compressing page ${pageNum} of ${numPages} (${Math.round(cfg.scale * 72)} DPI)...`,
+          });
+
+          const page = await pdf.getPage(pageNum);
+          const baseVp = page.getViewport({ scale: 1.0 });
+          const widthPt = Math.max(72, baseVp.width);
+          const heightPt = Math.max(72, baseVp.height);
+          const orientation = widthPt > heightPt ? 'l' : 'p';
+
+          const viewport = page.getViewport({ scale: cfg.scale });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+          context.imageSmoothingEnabled = true;
+          context.imageSmoothingQuality = 'high';
+
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+
+          await page.render({
+            canvasContext: context,
+            viewport: viewport,
+          }).promise;
+
+          const imgData = canvas.toDataURL('image/jpeg', cfg.rasterQuality);
+          if (pageNum === 1) {
+            doc = new jsPDF({
+              orientation,
+              unit: 'pt',
+              format: [widthPt, heightPt],
+              compress: true,
+            });
+          } else {
+            doc.addPage([widthPt, heightPt], orientation);
+          }
+          doc.addImage(imgData, 'JPEG', 0, 0, widthPt, heightPt, undefined, 'MEDIUM');
+        }
+
+        const rasterBlob = doc.output('blob');
+        if (!finalBlob || (compressionMode === 'flatten' && rasterBlob.size < file.size) || rasterBlob.size < finalBlob.size) {
+          finalBlob = rasterBlob;
+          usedStrategy = `High-DPI (${Math.round(cfg.scale * 72)} DPI) Compress`;
+        }
+      }
+
+      if (!finalBlob || (finalBlob.size >= file.size && smartBlob && smartBlob.size < finalBlob.size)) {
+        finalBlob = smartBlob || new Blob([arrayBuffer], { type: 'application/pdf' });
       }
 
       const outName = `compressed_${file.name}`;
@@ -153,6 +222,7 @@ export default function CompressTool() {
         blob: finalBlob,
         name: outName,
         size: finalBlob.size,
+        strategy: usedStrategy,
       });
 
       const link = document.createElement('a');
@@ -166,7 +236,7 @@ export default function CompressTool() {
       setStatus({
         type: 'success',
         message: savedPct > 0
-          ? `PDF compression complete! Reduced size by ${savedPct}% and downloaded.`
+          ? `PDF compression complete (${usedStrategy})! Reduced size by ${savedPct}% and downloaded.`
           : 'PDF compression complete! Your PDF was already tightly optimized — lossless copy downloaded.',
       });
     } catch (err) {
@@ -263,12 +333,34 @@ export default function CompressTool() {
       {file && (
         <div className="p-6 bg-zinc-900 border border-white/10 rounded-2xl space-y-4">
           <div className="space-y-2">
+            <span className="text-xs font-bold text-white block">Compression Mode:</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+              {[
+                { id: 'smart', label: 'Vector-Safe Smart (Best Quality)', desc: 'Keeps text selectable & crisp while shrinking photos inside the PDF' },
+                { id: 'flatten', label: 'Flatten Pages (High-DPI Shrink)', desc: 'Re-renders all pages cleanly at 126–202 DPI for max size reduction' },
+              ].map((m) => (
+                <button
+                  type="button"
+                  key={m.id}
+                  onClick={() => setCompressionMode(m.id)}
+                  className={`p-3.5 border rounded-xl text-left cursor-pointer transition-all ${
+                    compressionMode === m.id
+                      ? 'border-primary bg-primary/10 text-white'
+                      : 'border-white/10 bg-white/5 text-muted-foreground hover:border-white/25'
+                  }`}
+                >
+                  <p className="text-sm font-bold text-white">{m.label}</p>
+                  <p className="text-xs mt-0.5 text-muted-foreground">{m.desc}</p>
+                </button>
+              ))}
+            </div>
+
             <span className="text-xs font-bold text-white block">Compression Level:</span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                { id: 'low', label: 'Low Compression', desc: 'Best visual quality' },
-                { id: 'recommended', label: 'Recommended', desc: 'Good quality, small size' },
-                { id: 'high', label: 'High Compression', desc: 'Smallest file size' },
+                { id: 'low', label: 'Low Compression', desc: 'Print clarity (~202 DPI / 88% JPEG)' },
+                { id: 'recommended', label: 'Recommended', desc: 'Sharp balance (~158 DPI / 76% JPEG)' },
+                { id: 'high', label: 'High Compression', desc: 'Smallest size (~126 DPI / 62% JPEG)' },
               ].map((level) => (
                 <button
                   type="button"

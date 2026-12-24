@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Upload, Download, Image as ImageIcon, RotateCcw, Sliders, Zap, AlertCircle } from 'lucide-react';
+import { Upload, Download, Image as ImageIcon, RotateCcw, Sliders, Zap, AlertCircle, Maximize2, FileType } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import SEO, { buildFAQSchema } from '../components/SEO';
 import FAQSection from '../components/FAQSection';
@@ -29,12 +29,75 @@ const faqs = [
   }
 ];
 
+async function decodeImageDimensions(file) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+    } catch {
+      // Fallback to HTMLImageElement below
+    }
+  }
+  const url = URL.createObjectURL(file);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      resolve({
+        source: img,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        close: () => URL.revokeObjectURL(url),
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Failed to decode image file.'));
+    };
+    img.src = url;
+  });
+}
+
+async function encodeViaHighQualityCanvas(file, { targetMime, quality, maxDimension }) {
+  const decoded = await decodeImageDimensions(file);
+  try {
+    let targetW = decoded.width;
+    let targetH = decoded.height;
+    if (maxDimension && (targetW > maxDimension || targetH > maxDimension)) {
+      const ratio = Math.min(maxDimension / targetW, maxDimension / targetH);
+      targetW = Math.max(1, Math.round(targetW * ratio));
+      targetH = Math.max(1, Math.round(targetH * ratio));
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    if (targetMime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
+    ctx.drawImage(decoded.source, 0, 0, targetW, targetH);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, targetMime, quality));
+    if (!blob) throw new Error('Canvas failed to encode image.');
+    return { blob, width: targetW, height: targetH, origWidth: decoded.width, origHeight: decoded.height };
+  } finally {
+    decoded.close();
+  }
+}
+
 export default function ImageCompressor() {
   const { consumeTransferredFiles } = useFileTransfer();
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalImage, setOriginalImage] = useState(null);
   const [compressedImage, setCompressedImage] = useState(null);
-  const [quality, setQuality] = useState(0.8);
+  const [quality, setQuality] = useState(0.86);
+  const [maxDimension, setMaxDimension] = useState(0); // 0 = Keep Original Resolution!
+  const [outputFormat, setOutputFormat] = useState('original'); // 'original' | 'image/webp' | 'image/jpeg' | 'image/png'
+  const [resolvedExt, setResolvedExt] = useState('jpg');
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
@@ -91,29 +154,66 @@ export default function ImageCompressor() {
     setLoading(true);
     setError('');
 
-    const options = {
-      maxSizeMB: 5,
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-      initialQuality: quality,
-    };
-
     try {
-      const compressedFileResult = await imageCompression(selectedFile, options);
+      const targetMime =
+        outputFormat === 'original'
+          ? (selectedFile.type === 'image/png' || selectedFile.type === 'image/webp' ? selectedFile.type : 'image/jpeg')
+          : outputFormat;
+      const extMap = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' };
+      const outExt = extMap[targetMime] || 'jpg';
+
+      // High-precision Canvas encode preserving orientation, high-order smoothing & exact user quality
+      const canvasOut = await encodeViaHighQualityCanvas(selectedFile, {
+        targetMime,
+        quality,
+        maxDimension: maxDimension || null,
+      });
+
+      let bestBlob = canvasOut.blob;
+
+      // For PNG output, also try worker lossless/palette compression and keep whichever is smaller
+      if (targetMime === 'image/png') {
+        try {
+          const workerBlob = await imageCompression(selectedFile, {
+            maxSizeMB: 100,
+            ...(maxDimension ? { maxWidthOrHeight: maxDimension } : { alwaysKeepResolution: true }),
+            useWebWorker: true,
+            initialQuality: quality,
+            fileType: 'image/png',
+          });
+          if (workerBlob && workerBlob.size > 0 && workerBlob.size < bestBlob.size) {
+            bestBlob = workerBlob;
+          }
+        } catch {
+          // Keep high-quality canvas PNG output
+        }
+      }
+
+      // Guard against inflating already tightly compressed images when format & resolution didn't change
+      let keptOriginal = false;
+      if (outputFormat === 'original' && !maxDimension && bestBlob.size >= selectedFile.size) {
+        bestBlob = selectedFile;
+        keptOriginal = true;
+      }
+
       if (urlsRef.current.comp) URL.revokeObjectURL(urlsRef.current.comp);
-      const compressedObjectUrl = URL.createObjectURL(compressedFileResult);
+      const compressedObjectUrl = URL.createObjectURL(bestBlob);
       urlsRef.current.comp = compressedObjectUrl;
       setCompressedImage(compressedObjectUrl);
-      
+      setResolvedExt(outExt);
+
       const originalSize = selectedFile.size;
-      const compressedSize = compressedFileResult.size;
-      const reduction = ((originalSize - compressedSize) / originalSize * 100).toFixed(1);
-      
+      const compressedSize = bestBlob.size;
+      const reduction = (((originalSize - compressedSize) / originalSize) * 100).toFixed(1);
+
       setStats({
         originalSize: formatFileSize(originalSize),
         compressedSize: formatFileSize(compressedSize),
-        reduction: reduction,
-        saved: formatFileSize(originalSize - compressedSize)
+        reduction,
+        saved: formatFileSize(Math.max(0, originalSize - compressedSize)),
+        dimensions: `${canvasOut.origWidth}×${canvasOut.origHeight} → ${canvasOut.width}×${canvasOut.height}`,
+        keptOriginal,
+        outExt: outExt.toUpperCase(),
       });
     } catch (err) {
       setError(`Compression failed: ${err.message || 'Unknown error'}`);
@@ -132,9 +232,8 @@ export default function ImageCompressor() {
     const link = document.createElement('a');
     const dotIdx = selectedFile.name.lastIndexOf('.');
     const baseName = dotIdx > 0 ? selectedFile.name.slice(0, dotIdx) : selectedFile.name;
-    const extension = dotIdx > 0 ? selectedFile.name.slice(dotIdx + 1) : 'jpg';
     link.href = compressedImage;
-    link.download = `${baseName}_compressed.${extension}`;
+    link.download = `${baseName}_compressed.${resolvedExt}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -149,13 +248,15 @@ export default function ImageCompressor() {
     setCompressedImage(null);
     setStats(null);
     setError('');
-    setQuality(0.8);
+    setQuality(0.86);
+    setMaxDimension(0);
+    setOutputFormat('original');
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <SEO 
-        title="Image Compressor - Reduce JPG, PNG & WebP Size" 
+      <SEO
+        title="Image Compressor - Reduce JPG, PNG & WebP Size"
         description="Fast, client-side image compression. Reduce PNG, JPG, and WebP file sizes instantly while maintaining high quality. 100% private processing right in your browser."
         canonical="/image-compressor"
         keywords="image compressor, reduce image size, compress png, compress jpg, online image optimizer, client-side image compression, optimize images for web"
@@ -204,9 +305,9 @@ export default function ImageCompressor() {
         {/* Left Column: Upload and Controls */}
         <div className="lg:col-span-1 space-y-6">
           <label className="glass p-8 rounded-3xl border-dashed border-2 border-white/10 hover:border-emerald-400/50 transition-colors flex flex-col items-center justify-center text-center cursor-pointer relative group">
-            <input 
-              type="file" 
-              accept="image/*" 
+            <input
+              type="file"
+              accept="image/*"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -218,25 +319,60 @@ export default function ImageCompressor() {
             {selectedFile && <p className="text-xs text-emerald-400 mt-2">✓ {selectedFile.name}</p>}
           </label>
 
-          <div className="glass p-6 rounded-3xl space-y-6">
-            <div className="space-y-4">
+          <div className="glass p-6 rounded-3xl space-y-5">
+            <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <label className="text-sm font-bold flex items-center gap-2">
+                <label htmlFor="img-quality" className="text-sm font-bold flex items-center gap-2">
                   <Sliders className="w-4 h-4 text-emerald-400" /> Quality
                 </label>
-                <span className="text-xs font-mono text-emerald-400">{Math.round(quality * 100)}%</span>
+                <span className="text-xs font-mono text-emerald-400 font-bold">{Math.round(quality * 100)}%</span>
               </div>
-              <input 
-                type="range" 
-                min="0.1" 
-                max="1.0" 
-                step="0.1" 
-                value={quality} 
+              <input
+                id="img-quality"
+                type="range"
+                min="0.2"
+                max="1.0"
+                step="0.05"
+                value={quality}
                 onChange={(e) => setQuality(parseFloat(e.target.value))}
-                className="w-full accent-emerald-400"
+                className="w-full accent-emerald-500"
               />
             </div>
-            
+
+            <div className="space-y-2">
+              <label htmlFor="img-res" className="text-xs font-bold flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider">
+                <Maximize2 className="w-3.5 h-3.5 text-emerald-400" /> Resolution
+              </label>
+              <select
+                id="img-res"
+                value={maxDimension}
+                onChange={(e) => setMaxDimension(Number(e.target.value))}
+                className="w-full rounded-xl px-3 py-2 text-xs font-semibold border border-white/10 bg-white/5 outline-none focus:border-emerald-500"
+              >
+                <option value={0}>Keep Original Dimensions (Best Quality)</option>
+                <option value={3840}>Cap at 4K UHD (3840px)</option>
+                <option value={1920}>Cap at Full HD (1920px)</option>
+                <option value={1280}>Web Compact (1280px)</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="img-fmt" className="text-xs font-bold flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider">
+                <FileType className="w-3.5 h-3.5 text-emerald-400" /> Output Format
+              </label>
+              <select
+                id="img-fmt"
+                value={outputFormat}
+                onChange={(e) => setOutputFormat(e.target.value)}
+                className="w-full rounded-xl px-3 py-2 text-xs font-semibold border border-white/10 bg-white/5 outline-none focus:border-emerald-500"
+              >
+                <option value="original">Keep Original Format</option>
+                <option value="image/webp">WebP (Crispest Detail + Smallest Size)</option>
+                <option value="image/jpeg">JPEG (Universal Photo)</option>
+                <option value="image/png">PNG (Lossless Sharp Graphics)</option>
+              </select>
+            </div>
+
             <button
               onClick={handleCompress}
               disabled={!selectedFile || loading}
@@ -276,9 +412,15 @@ export default function ImageCompressor() {
                   <p className="text-[10px] text-muted-foreground uppercase mb-1">Compressed Size</p>
                   <p className="font-mono text-sm text-emerald-400">{stats.compressedSize}</p>
                 </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground uppercase mb-1">Dimensions & Format</p>
+                  <p className="font-mono text-xs">{stats.dimensions} ({stats.outExt})</p>
+                </div>
                 <div className="pt-3 border-t border-white/5">
                   <p className="text-[10px] text-muted-foreground uppercase mb-1">Space Saved</p>
-                  <p className="font-mono text-sm text-emerald-300">{stats.saved}</p>
+                  <p className="font-mono text-sm text-emerald-300">
+                    {stats.keptOriginal ? 'Original kept (already minimal!)' : stats.saved}
+                  </p>
                 </div>
                 <div className="pt-3 border-t border-white/5 flex items-center justify-between">
                   <span className="text-sm font-bold">Reduction</span>
@@ -333,8 +475,8 @@ export default function ImageCompressor() {
         <div className="prose prose-invert prose-lg max-w-none">
           <h2 className="text-3xl font-bold text-white mb-6">Compress Images Online Without Losing Quality</h2>
           <p className="text-muted-foreground leading-relaxed mb-8">
-            Large image files can slow down your website, eat up your storage space, and make it difficult to send attachments via email. 
-            PdfNest's <strong>Free Image Compressor</strong> allows you to drastically reduce the file size of your photos and graphics while preserving stunning visual quality. 
+            Large image files can slow down your website, eat up your storage space, and make it difficult to send attachments via email.
+            PdfNest's <strong>Free Image Compressor</strong> allows you to drastically reduce the file size of your photos and graphics while preserving stunning visual quality.
             Whether you are compressing JPGs for a blog, optimizing PNGs for an app, or shrinking WebP files, our tool handles it efficiently right in your browser.
           </p>
 
@@ -367,15 +509,15 @@ export default function ImageCompressor() {
 
           <h3 className="text-2xl font-bold text-white mb-4">100% Private, Client-Side Compression</h3>
           <p className="text-muted-foreground leading-relaxed mb-6">
-            Your privacy is our top priority. Most online image compressors require you to upload your personal photos to their servers, where they are stored, processed, and then downloaded back to you. 
-            PdfNest works differently. We use cutting-edge <strong>client-side processing</strong>, meaning the compression algorithm runs entirely within your web browser using your device's memory. 
+            Your privacy is our top priority. Most online image compressors require you to upload your personal photos to their servers, where they are stored, processed, and then downloaded back to you.
+            PdfNest works differently. We use cutting-edge <strong>client-side processing</strong>, meaning the compression algorithm runs entirely within your web browser using your device's memory.
             Your images are <strong>never uploaded to any server</strong>, guaranteeing complete privacy for your sensitive documents and personal photos.
           </p>
         </div>
       </section>
 
       <FAQSection faqs={faqs} title="Image Compressor — Frequently Asked Questions" />
-      
+
       <div className="pt-8">
         <RelatedTools currentToolId="image-compressor" category="Image Tools" />
       </div>

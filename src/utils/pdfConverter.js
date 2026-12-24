@@ -118,7 +118,7 @@ export function triggerDownload(blob, fileName, { autoRevokeMs = 60000 } = {}) {
   return { blob, url, fileName, size: blob.size };
 }
 
-export async function convertPdfToPptx(file, onProgress) {
+export async function convertPdfToPptx(file, onProgress, mode = 'editable') {
   onProgress('Loading PDF presentation into browser engine…');
   configurePdfWorker();
 
@@ -141,22 +141,25 @@ export async function convertPdfToPptx(file, onProgress) {
   prs.defineLayout({ name: 'PDF_MATCH', width: widthIn, height: heightIn });
   prs.layout = 'PDF_MATCH';
 
-  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-    onProgress(`Converting page ${pageNum} of ${numPages} to PowerPoint slide…`);
-    const page = pageNum === 1 ? firstPage : await pdf.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 2.0 });
+  const IMAGE_OPS = new Set([
+    pdfjsLib.OPS.paintImageXObject,
+    pdfjsLib.OPS.paintInlineImageXObject,
+    pdfjsLib.OPS.paintImageXObjectRepeat,
+  ]);
 
+  const renderPageReplica = async (page, slide) => {
+    const viewport = page.getViewport({ scale: 2.8 });
     const canvas = document.createElement('canvas');
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     await page.render({ canvasContext: ctx, viewport }).promise;
     const imgDataUrl = canvas.toDataURL('image/png');
-
-    const slide = prs.addSlide();
     slide.addImage({
       data: imgDataUrl,
       x: 0,
@@ -164,6 +167,100 @@ export async function convertPdfToPptx(file, onProgress) {
       w: '100%',
       h: '100%',
     });
+  };
+
+  // Pre-extract structured text lines once if in editable mode
+  let linesByPage = null;
+  if (mode === 'editable') {
+    const rawLines = await extractStructuredContent(file);
+    const classified = classifyLines(rawLines.filter((l) => !l.pageBreak));
+    linesByPage = new Map();
+    for (const ln of classified) {
+      if (!linesByPage.has(ln.page)) linesByPage.set(ln.page, []);
+      linesByPage.get(ln.page).push(ln);
+    }
+  }
+
+  for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+    onProgress(`Converting page ${pageNum} of ${numPages} to PowerPoint slide…`);
+    const page = pageNum === 1 ? firstPage : await pdf.getPage(pageNum);
+    const slide = prs.addSlide();
+
+    if (mode !== 'editable') {
+      await renderPageReplica(page, slide);
+      continue;
+    }
+
+    const pageLines = linesByPage?.get(pageNum) || [];
+    let hasEmbeddedImages = false;
+    try {
+      const opList = await page.getOperatorList();
+      hasEmbeddedImages = opList.fnArray.some((fn) => IMAGE_OPS.has(fn));
+    } catch {
+      // Ignore opList check failures
+    }
+
+    // If page has embedded graphics/diagrams or zero extractable text, preserve crisp visual slide replica
+    if (pageLines.length === 0 || (hasEmbeddedImages && pageLines.length < 18)) {
+      await renderPageReplica(page, slide);
+      continue;
+    }
+
+    // Editable native text slide layout using extracted hierarchy & geometry
+    const pgVp = page.getViewport({ scale: 1.0 });
+    const ptToInX = widthIn / Math.max(1, pgVp.width);
+    const ptToInY = heightIn / Math.max(1, pgVp.height);
+    const marginX = 0.45;
+    let cursorY = 0.45;
+    const maxY = heightIn - 0.4;
+
+    const headingLine = pageLines.find((l) => l.role === 'heading1' || l.role === 'heading2');
+    const contentLines = headingLine ? pageLines.filter((l) => l !== headingLine) : pageLines;
+
+    if (headingLine) {
+      slide.addText(headingLine.text, {
+        x: marginX,
+        y: cursorY,
+        w: Math.max(1.5, widthIn - marginX * 2),
+        h: 0.7,
+        fontFace: 'Calibri',
+        fontSize: Math.min(32, Math.max(18, headingLine.fontSize * 1.15)),
+        bold: true,
+        color: '0F172A',
+        valign: 'top',
+      });
+      cursorY += 0.78;
+    }
+
+    if (contentLines.length > 0) {
+      const richRuns = contentLines.map((ln) => {
+        const cleanText = ln.role === 'bullet'
+          ? ln.text.replace(/^[-*\u2022\u2023\u25e6\u2043\u2219]\s*/, '')
+          : ln.text;
+        return {
+          text: cleanText,
+          options: {
+            bullet: ln.role === 'bullet' || ln.role === 'numberedBullet',
+            bold: ln.isBold || ln.role === 'heading2' || ln.role === 'heading3',
+            italic: ln.isItalic,
+            fontFace: 'Calibri',
+            fontSize: Math.min(22, Math.max(10, Math.round(ln.fontSize * Math.max(0.85, ptToInX * 72)))),
+            color: ln.role.startsWith('heading') ? '0F172A' : '1E293B',
+            breakLine: true,
+            paraSpaceAfter: Math.min(12, Math.max(4, Math.round(ln.fontSize * ptToInY * 32))),
+          },
+        };
+      });
+
+      slide.addText(richRuns, {
+        x: marginX,
+        y: cursorY,
+        w: Math.max(1.5, widthIn - marginX * 2),
+        h: Math.max(0.8, maxY - cursorY),
+        valign: 'top',
+        fit: 'shrink',
+      });
+    }
   }
 
   onProgress('Saving PowerPoint presentation…');

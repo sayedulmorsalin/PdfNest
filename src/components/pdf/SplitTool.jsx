@@ -112,7 +112,7 @@ export default function SplitTool() {
         const copiedPages = await newPdf.copyPages(sourcePdf, pageIndices);
         copiedPages.forEach(page => newPdf.addPage(page));
 
-        const pdfBytes = await newPdf.save();
+        const pdfBytes = await newPdf.save({ useObjectStreams: true });
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
         const outName = `split_${file.name}`;
         if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
@@ -137,7 +137,7 @@ export default function SplitTool() {
           const singlePagePdf = await PDFDocument.create();
           const [copiedPage] = await singlePagePdf.copyPages(sourcePdf, [i]);
           singlePagePdf.addPage(copiedPage);
-          const pdfBytes = await singlePagePdf.save();
+          const pdfBytes = await singlePagePdf.save({ useObjectStreams: true });
           zip.file(`page_${i + 1}.pdf`, pdfBytes);
         }
 

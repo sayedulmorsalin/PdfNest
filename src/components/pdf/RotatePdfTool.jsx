@@ -51,12 +51,15 @@ export default function RotatePdfTool() {
         let thumbUrl = null;
         if (i <= maxPreview) {
           const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 0.45 });
+          const viewport = page.getViewport({ scale: 0.7 });
           const canvas = document.createElement('canvas');
           canvas.width = viewport.width;
           canvas.height = viewport.height;
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-          thumbUrl = canvas.toDataURL('image/jpeg', 0.78);
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          thumbUrl = canvas.toDataURL('image/jpeg', 0.88);
         }
         rendered.push({
           pageIndex: i - 1,
@@ -132,7 +135,7 @@ export default function RotatePdfTool() {
         outDoc.addPage(copiedPage);
       });
 
-      const outBytes = await outDoc.save();
+      const outBytes = await outDoc.save({ useObjectStreams: true });
       const blob = new Blob([outBytes], { type: 'application/pdf' });
       const outName = `rotated_${file.name}`;
 

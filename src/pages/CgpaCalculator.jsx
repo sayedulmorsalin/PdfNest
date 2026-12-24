@@ -44,6 +44,8 @@ export default function CgpaCalculator() {
   const [subjects, setSubjects] = useState([
     { id: 1, name: '', credit: 3, grade: 4.0 }
   ]);
+  const [prevCredits, setPrevCredits] = useState('');
+  const [prevCgpa, setPrevCgpa] = useState('');
 
   const addSubject = () => {
     setSubjects([...subjects, { id: Date.now(), name: '', credit: 3, grade: 4.0 }]);
@@ -61,19 +63,30 @@ export default function CgpaCalculator() {
     ));
   };
 
-  const calculateCgpa = () => {
-    let totalPoints = 0;
-    let totalCredits = 0;
-    
+  const calculateTotals = () => {
+    let semPoints = 0;
+    let semCredits = 0;
     subjects.forEach(s => {
-      totalPoints += (parseFloat(s.grade) * parseFloat(s.credit));
-      totalCredits += parseFloat(s.credit);
+      const cr = parseFloat(s.credit) || 0;
+      const gp = parseFloat(s.grade) || 0;
+      semPoints += gp * cr;
+      semCredits += cr;
     });
 
-    return totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '0.00';
+    const pCr = Math.max(0, parseFloat(prevCredits) || 0);
+    const pGpa = Math.max(0, Math.min(4.0, parseFloat(prevCgpa) || 0));
+    const totalPoints = semPoints + (pCr * pGpa);
+    const totalCredits = semCredits + pCr;
+
+    return {
+      semesterGpa: semCredits > 0 ? (semPoints / semCredits).toFixed(2) : '0.00',
+      cgpa: totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '0.00',
+      totalCredits: +totalCredits.toFixed(2),
+      hasPrev: pCr > 0,
+    };
   };
 
-  const cgpa = calculateCgpa();
+  const { semesterGpa, cgpa, totalCredits, hasPrev } = calculateTotals();
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -173,6 +186,41 @@ export default function CgpaCalculator() {
               </button>
             </div>
           </div>
+
+          <div className="glass rounded-3xl p-6 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+              Previous Semesters (Optional — for Cumulative CGPA)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="prev-credits" className="text-xs font-semibold text-muted-foreground">Completed Credits Before This Semester</label>
+                <input
+                  id="prev-credits"
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  placeholder="e.g. 60"
+                  value={prevCredits}
+                  onChange={(e) => setPrevCredits(e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 outline-none text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="prev-cgpa" className="text-xs font-semibold text-muted-foreground">Previous Cumulative CGPA (0–4.0)</label>
+                <input
+                  id="prev-cgpa"
+                  type="number"
+                  min="0"
+                  max="4"
+                  step="0.01"
+                  placeholder="e.g. 3.65"
+                  value={prevCgpa}
+                  onChange={(e) => setPrevCgpa(e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 outline-none text-sm"
+                />
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Right: Result Summary */}
@@ -197,12 +245,18 @@ export default function CgpaCalculator() {
                 <span className="text-muted-foreground">Total Subjects</span>
                 <span className="font-bold">{subjects.length}</span>
               </div>
+              {hasPrev && (
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">Current Semester GPA</span>
+                  <span className="font-bold text-primary">{semesterGpa}</span>
+                </div>
+              )}
               <div className="flex justify-between items-center text-sm">
                 <span className="text-muted-foreground">Total Credits</span>
-                <span className="font-bold">{subjects.reduce((acc, s) => acc + parseFloat(s.credit || 0), 0)}</span>
+                <span className="font-bold">{totalCredits}</span>
               </div>
               <button 
-                onClick={() => setSubjects([{ id: 1, name: '', credit: 3, grade: 4.0 }])}
+                onClick={() => { setSubjects([{ id: 1, name: '', credit: 3, grade: 4.0 }]); setPrevCredits(''); setPrevCgpa(''); }}
                 className="w-full py-3 rounded-xl glass border-white/10 text-xs font-bold hover:bg-white/5 transition-all flex items-center justify-center gap-2"
               >
                 <RefreshCcw className="w-3 h-3" /> Reset Calculator

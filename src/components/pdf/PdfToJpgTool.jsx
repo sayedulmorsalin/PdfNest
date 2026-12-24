@@ -11,8 +11,10 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
   const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
   const [format, setFormat] = useState(defaultFormat); // 'jpeg' | 'png'
+  const [scale, setScale] = useState(3.0); // 2.0 (144 DPI) | 3.0 (216 DPI HD) | 4.0 (288 DPI Ultra)
   const [status, setStatus] = useState({ type: null, message: '' });
   const [downloadInfo, setDownloadInfo] = useState(null);
+  const [pagePreviews, setPagePreviews] = useState([]); // [{ pageNum, url, name }]
 
   useEffect(() => {
     return () => {
@@ -24,6 +26,7 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
     if (isPdfFile(uploaded)) {
       if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
       setDownloadInfo(null);
+      setPagePreviews([]);
       setFile(uploaded);
       setStatus({ type: null, message: '' });
     } else if (uploaded) {
@@ -67,22 +70,24 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
 
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
+      const previews = [];
 
       for (let pageNum = 1; pageNum <= numPages; pageNum++) {
         setStatus({
           type: 'loading',
-          message: `Rendering page ${pageNum} of ${numPages}...`
+          message: `Rendering page ${pageNum} of ${numPages} (${Math.round(scale * 72)} DPI)...`
         });
 
         const page = await pdf.getPage(pageNum);
-        const scale = 2.0; // Render at 2x scale for higher quality images
         const viewport = page.getViewport({ scale });
 
-        // Render page to white-backed canvas so transparent PDFs never become black in JPEG
+        // Render page to white-backed high-DPI canvas
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
         canvas.height = viewport.height;
         canvas.width = viewport.width;
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
         context.fillStyle = '#ffffff';
         context.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -93,11 +98,14 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
 
         const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
         const fileExt = format === 'png' ? 'png' : 'jpg';
-        const dataUrl = canvas.toDataURL(mimeType, 0.92);
-        
-        // Extract base64 content
+        const dataUrl = canvas.toDataURL(mimeType, 0.96);
+
         const base64Data = dataUrl.split(',')[1];
-        zip.file(`page_${pageNum}.${fileExt}`, base64Data, { base64: true });
+        const fileName = `page_${pageNum}.${fileExt}`;
+        zip.file(fileName, base64Data, { base64: true });
+        if (pageNum <= 12) {
+          previews.push({ pageNum, url: dataUrl, name: fileName });
+        }
       }
 
       setStatus({ type: 'loading', message: 'Creating ZIP archive...' });
@@ -106,6 +114,7 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
       if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
       const url = URL.createObjectURL(zipBlob);
       setDownloadInfo({ url, name: outName, size: zipBlob.size });
+      setPagePreviews(previews);
 
       const link = document.createElement('a');
       link.href = url;
@@ -114,7 +123,7 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
       link.click();
       document.body.removeChild(link);
 
-      setStatus({ type: 'success', message: `Successfully converted ${numPages} pages to images (packaged in ZIP)!` });
+      setStatus({ type: 'success', message: `Successfully converted ${numPages} pages to ${Math.round(scale * 72)} DPI images!` });
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', message: `❌ Error converting PDF: ${err.message}` });
@@ -182,34 +191,50 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
       )}
 
       {file && (
-        <div className="p-6 bg-zinc-900 border border-white/10 rounded-xl space-y-4">
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-white block">Output Format:</label>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-sm text-white cursor-pointer">
-                <input
-                  type="radio"
-                  name="imageFormat"
-                  checked={format === 'jpeg'}
-                  onChange={() => setFormat('jpeg')}
-                  className="accent-primary"
-                />
-                JPEG (Standard resolution, smaller ZIP size)
-              </label>
-              <label className="flex items-center gap-2 text-sm text-white cursor-pointer">
-                <input
-                  type="radio"
-                  name="imageFormat"
-                  checked={format === 'png'}
-                  onChange={() => setFormat('png')}
-                  className="accent-primary"
-                />
-                PNG (Lossless quality, larger ZIP size)
-              </label>
+        <div className="p-6 bg-zinc-900 border border-white/10 rounded-xl space-y-5">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-white block">Output Format:</label>
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center gap-2 text-sm text-white cursor-pointer">
+                  <input
+                    type="radio"
+                    name="imageFormat"
+                    checked={format === 'jpeg'}
+                    onChange={() => setFormat('jpeg')}
+                    className="accent-primary"
+                  />
+                  JPEG (96% High Quality, compact ZIP)
+                </label>
+                <label className="flex items-center gap-2 text-sm text-white cursor-pointer">
+                  <input
+                    type="radio"
+                    name="imageFormat"
+                    checked={format === 'png'}
+                    onChange={() => setFormat('png')}
+                    className="accent-primary"
+                  />
+                  PNG (Lossless sharp text & graphics)
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="pdf-dpi-select" className="text-xs font-semibold text-white block">Resolution / Crispness:</label>
+              <select
+                id="pdf-dpi-select"
+                value={scale}
+                onChange={(e) => setScale(Number(e.target.value))}
+                className="w-full rounded-xl px-3 py-2.5 text-sm border border-white/10 bg-white/5 text-white outline-none focus:border-primary"
+              >
+                <option value={2.0}>Standard HD (144 DPI — Fastest)</option>
+                <option value={3.0}>High Print Quality (216 DPI — Recommended)</option>
+                <option value={4.0}>Ultra Crisp (288 DPI — Razor Sharp)</option>
+              </select>
             </div>
           </div>
 
-          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
             {downloadInfo && (
               <a
                 href={downloadInfo.url}
@@ -217,7 +242,7 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors"
               >
                 <Download className="w-4 h-4" />
-                <span>Download {downloadInfo.name} ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
+                <span>Download All ZIP ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
               </a>
             )}
             <button
@@ -230,6 +255,29 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
               Convert PDF to Images
             </button>
           </div>
+
+          {pagePreviews.length > 0 && (
+            <div className="pt-4 border-t border-white/10 space-y-3">
+              <p className="text-xs font-bold text-white uppercase tracking-wider">
+                Rendered Pages (Click to Download Individually):
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {pagePreviews.map((p) => (
+                  <a
+                    key={p.pageNum}
+                    href={p.url}
+                    download={p.name}
+                    className="p-2.5 rounded-xl border border-white/10 bg-white/5 hover:border-primary/60 transition-all group text-center space-y-2"
+                  >
+                    <img src={p.url} alt={`Page ${p.pageNum}`} className="w-full h-28 object-contain rounded bg-white" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary group-hover:underline">
+                      <Download className="w-3 h-3" /> {p.name}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

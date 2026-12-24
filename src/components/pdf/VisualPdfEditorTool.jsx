@@ -44,16 +44,19 @@ export default function VisualPdfEditorTool() {
   const [activeTool, setActiveTool] = useState('text'); // 'text' | 'draw' | 'highlight' | 'whiteout' | 'erase'
   const [textDraft, setTextDraft] = useState('Approved');
   const [fontSize, setFontSize] = useState(16);
+  const [fontFamily, setFontFamily] = useState('helvetica'); // 'helvetica' | 'times' | 'courier'
   const [colorHex, setColorHex] = useState('#0f172a');
   const [strokeWidth, setStrokeWidth] = useState(3);
+  const [zoomScale, setZoomScale] = useState(1.0); // 1.0 | 1.25 | 1.5
   const [status, setStatus] = useState({ type: null, message: '' });
   const [isDragOver, setIsDragOver] = useState(false);
   const [downloadInfo, setDownloadInfo] = useState(null);
   const [canvasDims, setCanvasDims] = useState({ width: 640, height: 840 });
 
-  // Active in-progress drawing/box draft
+  // Active in-progress drawing/box/text-drag draft
   const [draftStroke, setDraftStroke] = useState(null);
   const [draftBox, setDraftBox] = useState(null);
+  const [draggingTextId, setDraggingTextId] = useState(null);
 
   const fileBytesRef = useRef(null);
   const pdfDocProxyRef = useRef(null);
@@ -136,7 +139,7 @@ export default function VisualPdfEditorTool() {
       const totalRot = (intrinsicRot + extraRot) % 360;
 
       const baseVp = page.getViewport({ scale: 1.0, rotation: totalRot });
-      const targetWidth = Math.min(760, Math.max(320, baseVp.width * 1.35));
+      const targetWidth = Math.min(1100, Math.max(320, baseVp.width * 1.55 * zoomScale));
       const scale = targetWidth / baseVp.width;
       const viewport = page.getViewport({ scale, rotation: totalRot });
 
@@ -145,6 +148,8 @@ export default function VisualPdfEditorTool() {
       setCanvasDims({ width: Math.round(viewport.width), height: Math.round(viewport.height) });
 
       const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -161,7 +166,7 @@ export default function VisualPdfEditorTool() {
     return () => {
       cancelled = true;
     };
-  }, [currentPage, pageStates, file]);
+  }, [currentPage, pageStates, file, zoomScale]);
 
   const getNormalizedCoords = (e) => {
     const rect = overlayRef.current.getBoundingClientRect();
@@ -210,6 +215,7 @@ export default function VisualPdfEditorTool() {
         ny,
         text: val,
         fontSize,
+        fontFamily,
         color: colorHex,
       });
       setStatus({ type: null, message: '' });
@@ -240,6 +246,16 @@ export default function VisualPdfEditorTool() {
   };
 
   const handleOverlayPointerMove = (e) => {
+    if (draggingTextId) {
+      const { nx, ny } = getNormalizedCoords(e);
+      setAnnotations((prev) => ({
+        ...prev,
+        [currentPage]: (prev[currentPage] || []).map((ann) =>
+          ann.id === draggingTextId ? { ...ann, nx, ny } : ann
+        ),
+      }));
+      return;
+    }
     if (draftStroke) {
       const { nx, ny } = getNormalizedCoords(e);
       setDraftStroke((prev) => (prev ? { ...prev, points: [...prev.points, { nx, ny }] } : null));
@@ -250,6 +266,10 @@ export default function VisualPdfEditorTool() {
   };
 
   const handleOverlayPointerUp = () => {
+    if (draggingTextId) {
+      setDraggingTextId(null);
+      return;
+    }
     if (draftStroke) {
       if (draftStroke.points.length >= 2) {
         addPageAnnotation(draftStroke);
@@ -309,7 +329,11 @@ export default function VisualPdfEditorTool() {
     try {
       const srcDoc = await PDFDocument.load(fileBytesRef.current, { ignoreEncryption: true });
       const outDoc = await PDFDocument.create();
-      const helvFont = await outDoc.embedFont(StandardFonts.HelveticaBold);
+      const embeddedFonts = {
+        helvetica: await outDoc.embedFont(StandardFonts.HelveticaBold),
+        times: await outDoc.embedFont(StandardFonts.TimesRomanBold),
+        courier: await outDoc.embedFont(StandardFonts.CourierBold),
+      };
 
       const keptIndices = [];
       pageStates.forEach((ps, idx) => {
@@ -378,11 +402,13 @@ export default function VisualPdfEditorTool() {
             const [r, g, b] = hexToRgbTuple(ann.color);
             const scaledFontSize = Math.max(8, Math.round((ann.fontSize || 16) * (visualH / Math.max(1, canvasDims.height))));
             const pt = visualToPdfPoint(ann.nx, ann.ny, rawW, rawH, totalRot);
+            const chosenFont = embeddedFonts[ann.fontFamily] || embeddedFonts.helvetica;
             page.drawText(ann.text, {
               x: pt.x,
               y: pt.y,
               size: scaledFontSize,
-              font: helvFont,
+              lineHeight: Math.round(scaledFontSize * 1.25),
+              font: chosenFont,
               color: rgb(r, g, b),
               rotate: totalRot !== 0 ? degrees(totalRot) : undefined,
             });
@@ -390,7 +416,7 @@ export default function VisualPdfEditorTool() {
         }
       }
 
-      const outBytes = await outDoc.save();
+      const outBytes = await outDoc.save({ useObjectStreams: true });
       const blob = new Blob([outBytes], { type: 'application/pdf' });
       const outName = `edited_${file.name}`;
       if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
@@ -581,6 +607,18 @@ export default function VisualPdfEditorTool() {
                       ))}
                     </select>
                   </label>
+                  <label className="text-xs font-bold text-white flex items-center gap-2">
+                    Font:
+                    <select
+                      value={fontFamily}
+                      onChange={(e) => setFontFamily(e.target.value)}
+                      className="px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-white text-xs outline-none"
+                    >
+                      <option value="helvetica">Sans-Serif</option>
+                      <option value="times">Times Serif</option>
+                      <option value="courier">Monospace</option>
+                    </select>
+                  </label>
                 </>
               )}
 
@@ -661,6 +699,16 @@ export default function VisualPdfEditorTool() {
               </button>
 
               <div className="flex items-center gap-1.5 pl-2 border-l border-white/10">
+                <select
+                  value={zoomScale}
+                  onChange={(e) => setZoomScale(Number(e.target.value))}
+                  aria-label="Editor zoom"
+                  className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-white outline-none mr-1"
+                >
+                  <option value={1.0}>100%</option>
+                  <option value={1.25}>125%</option>
+                  <option value={1.5}>150%</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -800,22 +848,28 @@ export default function VisualPdfEditorTool() {
                           <div
                             key={ann.id}
                             data-annotation-item="true"
-                            onClick={(e) => {
+                            onPointerDown={(e) => {
                               e.stopPropagation();
-                              if (activeTool === 'erase') removeAnnotation(ann.id);
+                              if (activeTool === 'erase') {
+                                removeAnnotation(ann.id);
+                              } else {
+                                overlayRef.current?.setPointerCapture?.(e.pointerId);
+                                setDraggingTextId(ann.id);
+                              }
                             }}
                             style={{
                               left: `${ann.nx * 100}%`,
                               top: `${ann.ny * 100}%`,
                               fontSize: `${ann.fontSize}px`,
                               color: ann.color,
+                              fontFamily: ann.fontFamily === 'times' ? 'Georgia, serif' : ann.fontFamily === 'courier' ? 'monospace' : 'sans-serif',
                               transform: 'translateY(-80%)',
                             }}
-                            title={activeTool === 'erase' ? 'Click to delete annotation' : 'Text annotation'}
-                            className={`absolute font-bold leading-none whitespace-nowrap px-1 rounded ${
+                            title={activeTool === 'erase' ? 'Click to delete annotation' : 'Drag to reposition'}
+                            className={`absolute font-bold leading-none whitespace-pre px-1 rounded ${
                               activeTool === 'erase'
                                 ? 'ring-2 ring-red-500 bg-red-500/10 cursor-pointer'
-                                : 'hover:ring-1 hover:ring-primary/60'
+                                : 'hover:ring-1 hover:ring-primary/60 cursor-move'
                             }`}
                           >
                             {ann.text}

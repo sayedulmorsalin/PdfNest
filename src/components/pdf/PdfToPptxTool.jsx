@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle, AlertCircle, Loader, Presentation, Download } from 'lucide-react';
+import { CheckCircle, AlertCircle, Loader, Presentation, Download, AlignLeft, Image } from 'lucide-react';
 import { convertPdfToPptx } from '../../utils/pptxConverter';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
@@ -10,6 +10,7 @@ function isPdfFile(f) {
 export default function PdfToPptxTool() {
   const { consumeTransferredFiles } = useFileTransfer();
   const [file, setFile] = useState(null);
+  const [mode, setMode] = useState('editable'); // 'editable' | 'visual'
   const [status, setStatus] = useState({ type: null, message: '' });
   const [downloadInfo, setDownloadInfo] = useState(null);
 
@@ -55,7 +56,7 @@ export default function PdfToPptxTool() {
     setStatus({ type: 'loading', message: 'Starting conversion...' });
 
     try {
-      const result = await convertPdfToPptx(file, msg => setStatus({ type: 'loading', message: msg }));
+      const result = await convertPdfToPptx(file, msg => setStatus({ type: 'loading', message: msg }), mode);
       if (result?.url) {
         if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
         setDownloadInfo({ url: result.url, name: result.fileName, size: result.size });
@@ -118,28 +119,55 @@ export default function PdfToPptxTool() {
       )}
 
       {file && (
-        <div className="p-6 bg-zinc-900 border border-white/10 rounded-xl flex flex-wrap justify-between items-center gap-3">
-          {downloadInfo ? (
-            <a
-              href={downloadInfo.url}
-              download={downloadInfo.name}
-              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors"
+        <div className="p-6 bg-zinc-900 border border-white/10 rounded-xl space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              { id: 'editable', label: 'Editable Slides (Smart Layout)', desc: 'Converts text, headings & bullets cleanly; preserves diagram slides', icon: AlignLeft },
+              { id: 'visual', label: 'Visual Replica (202 DPI HD)', desc: 'Pixel-exact high-DPI page slides for complex charts & layouts', icon: Image },
+            ].map((m) => {
+              const Icon = m.icon;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMode(m.id)}
+                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    mode === m.id ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5 hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-sm font-bold text-white mb-0.5">
+                    <Icon className="w-4 h-4 text-primary" />
+                    <span>{m.label}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{m.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pt-2 border-t border-white/10 flex flex-wrap justify-between items-center gap-3">
+            {downloadInfo ? (
+              <a
+                href={downloadInfo.url}
+                download={downloadInfo.name}
+                className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download PPTX ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
+              </a>
+            ) : (
+              <span className="text-xs text-muted-foreground">Preserves PDF page aspect ratio cleanly.</span>
+            )}
+            <button
+              type="button"
+              onClick={handleConvert}
+              disabled={status.type === 'loading'}
+              className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm ml-auto"
             >
-              <Download className="w-4 h-4" />
-              <span>Download PPTX ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
-            </a>
-          ) : (
-            <span className="text-xs text-muted-foreground">Preserves PDF page proportions onto crisp PowerPoint slides.</span>
-          )}
-          <button
-            type="button"
-            onClick={handleConvert}
-            disabled={status.type === 'loading'}
-            className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm ml-auto"
-          >
-            <Presentation className="w-4 h-4" />
-            Convert to PowerPoint
-          </button>
+              <Presentation className="w-4 h-4" />
+              Convert to PowerPoint
+            </button>
+          </div>
         </div>
       )}
     </div>

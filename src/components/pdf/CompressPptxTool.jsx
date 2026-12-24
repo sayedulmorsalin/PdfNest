@@ -6,6 +6,7 @@ import {
   Download, ArrowRight, RefreshCw, Presentation
 } from 'lucide-react';
 import { useFileTransfer } from '../../context/FileTransferContext';
+import { reencodeOfficeImage } from '../../utils/officeImageOptimizer';
 
 /**
  * CompressPptxTool
@@ -71,50 +72,6 @@ export default function CompressPptxTool() {
     setFileFromUpload(e.dataTransfer.files[0]);
   };
 
-  /** Downscale oversized photos & re-encode to crisp JPEG/PNG when smaller */
-  const reencodeImage = (imageData, mimeType, quality, maxDim) =>
-    new Promise((resolve) => {
-      const blob = new Blob([imageData], { type: mimeType || 'image/jpeg' });
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        let targetW = img.naturalWidth;
-        let targetH = img.naturalHeight;
-
-        if (maxDim && (targetW > maxDim || targetH > maxDim)) {
-          const ratio = Math.min(maxDim / targetW, maxDim / targetH);
-          targetW = Math.max(1, Math.round(targetW * ratio));
-          targetH = Math.max(1, Math.round(targetH * ratio));
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, targetW, targetH);
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-        URL.revokeObjectURL(url);
-
-        canvas.toBlob(
-          (compressed) => {
-            if (!compressed || compressed.size >= imageData.byteLength) {
-              resolve(imageData);
-            } else {
-              compressed.arrayBuffer().then(resolve);
-            }
-          },
-          'image/jpeg',
-          quality
-        );
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve(imageData);
-      };
-      img.src = url;
-    });
-
   const handleCompress = async () => {
     if (!file) {
       setStatus({ type: 'error', message: 'Please select a .pptx file first.' });
@@ -126,9 +83,9 @@ export default function CompressPptxTool() {
 
     try {
       const presets = {
-        low: { quality: 0.85, maxDim: 1920 },
-        recommended: { quality: 0.62, maxDim: 1440 },
-        high: { quality: 0.42, maxDim: 1080 },
+        low: { quality: 0.90, maxDim: 2160 },
+        recommended: { quality: 0.78, maxDim: 1600 },
+        high: { quality: 0.62, maxDim: 1200 },
       };
       const { quality, maxDim } = presets[compressionLevel] || presets.recommended;
 
@@ -154,7 +111,7 @@ export default function CompressPptxTool() {
         const imgData = await zip.files[imgName].async('arraybuffer');
         const lower = imgName.toLowerCase();
         const mimeType = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
-        const compressed = await reencodeImage(imgData, mimeType, quality, maxDim);
+        const compressed = await reencodeOfficeImage(imgData, mimeType, quality, maxDim);
         zip.file(imgName, compressed, { binary: true });
       }
 

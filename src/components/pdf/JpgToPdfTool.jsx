@@ -17,12 +17,20 @@ function isValidImageFile(file) {
   );
 }
 
-function readImageDimensions(url) {
+async function decodeImageForPdf(file, fallbackUrl) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+    } catch {
+      // Fallback below
+    }
+  }
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve({ img, width: img.naturalWidth, height: img.naturalHeight });
+    img.onload = () => resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => {} });
     img.onerror = () => reject(new Error('Could not decode image file.'));
-    img.src = url;
+    img.src = fallbackUrl;
   });
 }
 
@@ -32,6 +40,7 @@ export default function JpgToPdfTool() {
   const [pageSize, setPageSize] = useState('fit'); // 'fit' | 'a4' | 'letter'
   const [orientation, setOrientation] = useState('auto'); // 'auto' | 'portrait' | 'landscape'
   const [margin, setMargin] = useState('small'); // 'none' | 'small' | 'medium'
+  const [jpegQuality, setJpegQuality] = useState(0.96); // 0.96 Ultra High | 0.88 Balanced | 0.75 Compact
   const [status, setStatus] = useState({ type: null, message: '' });
   const [isDragOver, setIsDragOver] = useState(false);
   const [downloadInfo, setDownloadInfo] = useState(null);
@@ -130,20 +139,30 @@ export default function JpgToPdfTool() {
         const item = items[i];
         setStatus({ type: 'loading', message: `Processing image ${i + 1} of ${items.length}...` });
 
-        const { img, width, height } = await readImageDimensions(item.previewUrl);
-
-        // Normalize through offscreen canvas so WebP/EXIF orientation renders consistently as crisp JPEG/PNG
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-
+        const decoded = await decodeImageForPdf(item.file, item.previewUrl);
+        let width, height;
+        let imgData;
         const isPng = item.name.toLowerCase().endsWith('.png');
-        const imgData = canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.92);
         const imgFormat = isPng ? 'PNG' : 'JPEG';
+
+        try {
+          width = decoded.width;
+          height = decoded.height;
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          if (!isPng) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+          }
+          ctx.drawImage(decoded.source, 0, 0, width, height);
+          imgData = canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', jpegQuality);
+        } finally {
+          decoded.close();
+        }
 
         // Convert pixels to mm at 96 DPI (~0.264583 mm/px)
         const pxToMm = 0.264583;
@@ -179,7 +198,7 @@ export default function JpgToPdfTool() {
         const x = (pageW - drawW) / 2;
         const y = (pageH - drawH) / 2;
 
-        pdf.addImage(imgData, imgFormat, x, y, drawW, drawH, undefined, 'FAST');
+        pdf.addImage(imgData, imgFormat, x, y, drawW, drawH, undefined, 'MEDIUM');
       }
 
       setStatus({ type: 'loading', message: 'Generating final PDF file...' });
@@ -327,7 +346,7 @@ export default function JpgToPdfTool() {
 
           {/* PDF Layout Options */}
           <div className="p-6 bg-zinc-900 border border-white/10 rounded-2xl space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label htmlFor="jpg-pdf-size" className="text-xs font-bold text-white block mb-2">
                   Page Size
@@ -373,6 +392,22 @@ export default function JpgToPdfTool() {
                   <option value="none">Borderless (0 mm)</option>
                   <option value="small">Compact (8 mm)</option>
                   <option value="medium">Classic Document (16 mm)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="jpg-pdf-quality" className="text-xs font-bold text-white block mb-2">
+                  Image Quality
+                </label>
+                <select
+                  id="jpg-pdf-quality"
+                  value={jpegQuality}
+                  onChange={(e) => setJpegQuality(Number(e.target.value))}
+                  className="w-full rounded-xl px-3 py-2.5 text-sm border border-white/10 bg-white/5 text-white outline-none focus:border-primary"
+                >
+                  <option value={0.96}>Ultra Print (96%)</option>
+                  <option value={0.88}>Balanced HD (88%)</option>
+                  <option value={0.75}>Compact Web (75%)</option>
                 </select>
               </div>
             </div>

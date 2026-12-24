@@ -1,8 +1,20 @@
 import { useState } from 'react';
-import { FileJson, Wand2, Trash2, Copy, Check, Minimize2 } from 'lucide-react';
+import { FileJson, Wand2, Trash2, Copy, Check, Minimize2, ArrowDownAZ, Download } from 'lucide-react';
 import SEO, { buildFAQSchema } from '../components/SEO';
 import FAQSection from '../components/FAQSection';
 import RelatedTools from '../components/RelatedTools';
+
+function sortObjectKeys(val) {
+  if (Array.isArray(val)) return val.map(sortObjectKeys);
+  if (val && typeof val === 'object') {
+    const out = {};
+    for (const k of Object.keys(val).sort()) {
+      out[k] = sortObjectKeys(val[k]);
+    }
+    return out;
+  }
+  return val;
+}
 
 const faqs = [
   {
@@ -29,6 +41,7 @@ const faqs = [
 
 export default function JsonFormatter() {
   const [code, setCode] = useState('{\n  "name": "PdfNest"\n}');
+  const [indentSize, setIndentSize] = useState(2);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -48,12 +61,39 @@ export default function JsonFormatter() {
         return;
       }
       const parsed = JSON.parse(code);
-      const formatted = JSON.stringify(parsed, null, 2);
+      const formatted = JSON.stringify(parsed, null, indentSize);
       setCode(formatted);
       setError('');
     } catch (err) {
       setError(`Invalid JSON: ${err.message}`);
     }
+  };
+
+  const sortKeysJson = () => {
+    try {
+      if (!code.trim()) {
+        setError('Please enter JSON data');
+        return;
+      }
+      const parsed = sortObjectKeys(JSON.parse(code));
+      setCode(JSON.stringify(parsed, null, indentSize));
+      setError('');
+    } catch (err) {
+      setError(`Invalid JSON: ${err.message}`);
+    }
+  };
+
+  const downloadJson = () => {
+    if (!code.trim()) return;
+    const blob = new Blob([code], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'formatted.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   const minifyJson = () => {
@@ -128,9 +168,25 @@ export default function JsonFormatter() {
       </div>
       
       <div className="glass rounded-2xl p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <label className="text-sm font-medium text-muted-foreground">Enter JSON</label>
-          {isValidJson(code) && code.trim() && <span className="text-xs bg-green-400/20 text-green-400 px-3 py-1 rounded-full">Valid JSON</span>}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <label className="text-sm font-medium text-muted-foreground">Enter JSON</label>
+            <span className="text-xs text-muted-foreground font-mono">
+              {new Blob([code]).size} B
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={indentSize}
+              onChange={(e) => setIndentSize(Number(e.target.value))}
+              aria-label="JSON indent spaces"
+              className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-xs font-semibold outline-none"
+            >
+              <option value={2}>2 spaces</option>
+              <option value={4}>4 spaces</option>
+            </select>
+            {isValidJson(code) && code.trim() && <span className="text-xs bg-green-400/20 text-green-400 px-3 py-1 rounded-full">Valid JSON</span>}
+          </div>
         </div>
         <textarea 
           value={code}
@@ -146,20 +202,35 @@ export default function JsonFormatter() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-wrap gap-3">
         <button 
           onClick={formatJson}
-          className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold transition-colors"
+          className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors keep-white"
         >
           <Wand2 className="w-4 h-4" />
           Format
         </button>
         <button 
+          onClick={sortKeysJson}
+          className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition-colors keep-white"
+        >
+          <ArrowDownAZ className="w-4 h-4" />
+          Sort Keys
+        </button>
+        <button 
           onClick={minifyJson}
-          className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-purple-500 hover:bg-purple-600 text-white font-bold transition-colors"
+          className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition-colors keep-white"
         >
           <Minimize2 className="w-4 h-4" />
           Minify
+        </button>
+        <button 
+          onClick={downloadJson}
+          disabled={!code.trim()}
+          className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold transition-colors keep-white"
+        >
+          <Download className="w-4 h-4" />
+          Download .json
         </button>
         <button 
           onClick={copyToClipboard}

@@ -94,7 +94,7 @@ export default function MergeTool() {
         copiedPages.forEach((page) => mergedPdf.addPage(page));
       }
 
-      const mergedPdfBytes = await mergedPdf.save();
+      const mergedPdfBytes = await mergedPdf.save({ useObjectStreams: true });
       const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
       const outName = 'merged_document.pdf';
       if (mergedOutput?.url) URL.revokeObjectURL(mergedOutput.url);
