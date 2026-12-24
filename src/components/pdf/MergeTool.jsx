@@ -43,7 +43,10 @@ export default function MergeTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFileChange = (e) => appendFiles(e.target.files);
+  const handleFileChange = (e) => {
+    appendFiles(e.target.files);
+    e.target.value = '';
+  };
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -86,7 +89,7 @@ export default function MergeTool() {
 
       for (const file of files) {
         const arrayBuffer = await file.arrayBuffer();
-        const pdf = await PDFDocument.load(arrayBuffer);
+        const pdf = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
         const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
         copiedPages.forEach((page) => mergedPdf.addPage(page));
       }

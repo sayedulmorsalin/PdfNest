@@ -104,7 +104,7 @@ export function classifyLines(lines) {
 
 
 
-export function triggerDownload(blob, fileName) {
+export function triggerDownload(blob, fileName, { autoRevokeMs = 60000 } = {}) {
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -112,10 +112,11 @@ export function triggerDownload(blob, fileName) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => window.URL.revokeObjectURL(url), 100);
+  if (autoRevokeMs > 0) {
+    setTimeout(() => window.URL.revokeObjectURL(url), autoRevokeMs);
+  }
+  return { blob, url, fileName, size: blob.size };
 }
-
-
 
 export async function convertPdfToPptx(file, onProgress) {
   onProgress('Loading PDF presentation into browser engine…');
@@ -132,15 +133,25 @@ export async function convertPdfToPptx(file, onProgress) {
   onProgress(`Rendering ${numPages} page${numPages > 1 ? 's' : ''} at high resolution…`);
   const prs = new PptxGenJS();
 
+  // Match PowerPoint slide dimensions to the first PDF page so portrait/square documents are not stretched
+  const firstPage = await pdf.getPage(1);
+  const baseVp = firstPage.getViewport({ scale: 1.0 });
+  const widthIn = Math.max(2, Math.min(20, +(baseVp.width / 72).toFixed(3)));
+  const heightIn = Math.max(2, Math.min(20, +(baseVp.height / 72).toFixed(3)));
+  prs.defineLayout({ name: 'PDF_MATCH', width: widthIn, height: heightIn });
+  prs.layout = 'PDF_MATCH';
+
   for (let pageNum = 1; pageNum <= numPages; pageNum++) {
     onProgress(`Converting page ${pageNum} of ${numPages} to PowerPoint slide…`);
-    const page = await pdf.getPage(pageNum);
+    const page = pageNum === 1 ? firstPage : await pdf.getPage(pageNum);
     const viewport = page.getViewport({ scale: 2.0 });
 
     const canvas = document.createElement('canvas');
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     await page.render({ canvasContext: ctx, viewport }).promise;
     const imgDataUrl = canvas.toDataURL('image/png');
@@ -158,5 +169,5 @@ export async function convertPdfToPptx(file, onProgress) {
   onProgress('Saving PowerPoint presentation…');
   const pptxBlob = await prs.write({ outputType: 'blob' });
   const baseName = (file.name || 'presentation').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9\-_ ]/gi, '_');
-  triggerDownload(pptxBlob, `${baseName}.pptx`);
+  return triggerDownload(pptxBlob, `${baseName}.pptx`, { autoRevokeMs: 0 });
 }

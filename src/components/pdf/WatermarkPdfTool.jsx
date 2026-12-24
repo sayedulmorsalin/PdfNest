@@ -75,7 +75,7 @@ export default function WatermarkPdfTool() {
 
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(arrayBuffer);
+      const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
       const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
       const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
@@ -230,7 +230,7 @@ export default function WatermarkPdfTool() {
               <ShieldCheck className="w-3 h-3" /> 100% Client-Side
             </span>
           </div>
-          <input type="file" accept=".pdf,application/pdf" onChange={(e) => handleSelect(e.target.files[0])} className="hidden" />
+          <input type="file" accept=".pdf,application/pdf" onChange={(e) => { handleSelect(e.target.files[0]); e.target.value = ''; }} className="hidden" />
         </label>
       ) : (
         <div className="space-y-6">

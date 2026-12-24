@@ -11,18 +11,24 @@ import { tryServerConvert } from './serverConverter';
 export async function convertPptxToPdf(file, onProgress) {
   onProgress('Starting PowerPoint to PDF conversion...');
 
-  // Try server engine first
-  const serverSuccess = await tryServerConvert(file, '/api/convert/pptx-to-pdf', 'pdf', onProgress);
-  if (serverSuccess) return;
+  // Try server engine first (localhost only)
+  const serverResult = await tryServerConvert(file, '/api/convert/pptx-to-pdf', 'pdf', onProgress);
+  if (serverResult) return serverResult;
+
+  // Guard against legacy binary .ppt files unsupported by WebAssembly OOXML parser
+  if (file.name.toLowerCase().endsWith('.ppt') && !file.name.toLowerCase().endsWith('.pptx')) {
+    throw new Error('Legacy binary .ppt files (PowerPoint 97-2003) are not supported directly in browser mode. Please Save As .pptx in PowerPoint or Google Slides first.');
+  }
 
   // Browser-based fallback via WebAssembly @docmentis/udoc-viewer + jsPDF
   let client = null;
   let viewer = null;
 
   try {
-    onProgress('Initializing built-in WebAssembly PowerPoint engine...');
+    onProgress('Loading built-in WebAssembly PowerPoint engine (~8.6 MB on first run)...');
     client = await UDocClient.create({
       googleFonts: true,
+      disableUpdateCheck: true,
     });
 
     viewer = await client.createViewer({});
@@ -73,7 +79,7 @@ export async function convertPptxToPdf(file, onProgress) {
     onProgress('Finalizing PDF document...');
     const pdfBlob = doc.output('blob');
     const baseName = (file.name || 'presentation').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9\-_ ]/gi, '_');
-    triggerDownload(pdfBlob, `${baseName}.pdf`);
+    return triggerDownload(pdfBlob, `${baseName}.pdf`, { autoRevokeMs: 0 });
 
   } catch (error) {
     console.error('[pptxConverter] WebAssembly conversion error:', error);
@@ -97,8 +103,8 @@ export async function convertPdfToPptx(file, onProgress) {
   onProgress('Starting PDF to PowerPoint conversion...');
 
   // Try server engine first
-  const serverSuccess = await tryServerConvert(file, '/api/convert/pdf-to-pptx', 'pptx', onProgress);
-  if (serverSuccess) return;
+  const serverResult = await tryServerConvert(file, '/api/convert/pdf-to-pptx', 'pptx', onProgress);
+  if (serverResult) return serverResult;
 
   // Browser-based fallback
   return convertPdfToPptxBrowser(file, onProgress);

@@ -233,7 +233,7 @@ export default function Home() {
                     type="file"
                     multiple
                     accept=".pdf,.pptx,.ppsx,.docx,.doc,image/*"
-                    onChange={(e) => handleHeroFiles(e.target.files)}
+                    onChange={(e) => { handleHeroFiles(e.target.files); e.target.value = ''; }}
                     className="hidden"
                   />
                 </label>

@@ -23,17 +23,21 @@ import {
 export async function convertWordToPdf(file, onProgress) {
   onProgress('Starting Word to PDF conversion...');
 
-  // Try server engine first
-  const serverSuccess = await tryServerConvert(file, '/api/convert/word-to-pdf', 'pdf', onProgress);
-  if (serverSuccess) return;
+  // Try server engine first (localhost only)
+  const serverResult = await tryServerConvert(file, '/api/convert/word-to-pdf', 'pdf', onProgress);
+  if (serverResult) return serverResult;
+
+  if (file.name.toLowerCase().endsWith('.doc') && !file.name.toLowerCase().endsWith('.docx')) {
+    throw new Error('Legacy binary .doc files (Word 97-2003) are not supported directly in browser mode. Please Save As .docx in Microsoft Word or Google Docs first.');
+  }
 
   // Browser-based fallback via WebAssembly @docmentis/udoc-viewer + jsPDF
   let client = null;
   let viewer = null;
 
   try {
-    onProgress('Initializing built-in WebAssembly document engine...');
-    client = await UDocClient.create({ googleFonts: true });
+    onProgress('Loading built-in WebAssembly document engine (~8.6 MB on first run)...');
+    client = await UDocClient.create({ googleFonts: true, disableUpdateCheck: true });
     viewer = await client.createViewer({});
 
     onProgress('Loading Word document into browser engine...');
@@ -77,7 +81,7 @@ export async function convertWordToPdf(file, onProgress) {
     onProgress('Finalizing PDF document...');
     const pdfBlob = doc.output('blob');
     const baseName = (file.name || 'document').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9\-_ ]/gi, '_');
-    triggerDownload(pdfBlob, `${baseName}.pdf`);
+    return triggerDownload(pdfBlob, `${baseName}.pdf`, { autoRevokeMs: 0 });
 
   } catch (error) {
     console.error('[wordConverter] WebAssembly conversion error:', error);
@@ -101,9 +105,9 @@ export async function convertWordToPdf(file, onProgress) {
  */
 export async function convertPdfToWord(file, onProgress, mode = 'text') {
   // ── 1. Try the server high-fidelity path first ────────────────────────────
-  onProgress('Checking for high-fidelity server engine...');
-  const serverSuccess = await tryServerConvert(file, '/api/convert/pdf-to-word', 'docx', onProgress);
-  if (serverSuccess) return;
+  onProgress('Checking for high-fidelity engine...');
+  const serverResult = await tryServerConvert(file, '/api/convert/pdf-to-word', 'docx', onProgress);
+  if (serverResult) return serverResult;
 
   // ── 2. Browser fallback ───────────────────────────────────────────────────
   onProgress('Loading PDF document into browser engine...');
@@ -166,7 +170,7 @@ async function convertPdfToWordImageMode(file, pdf, numPages, onProgress) {
 
   const docBlob = await Packer.toBlob(doc);
   const baseName = (file.name || 'document').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9\-_ ]/gi, '_');
-  triggerDownload(docBlob, `${baseName}.docx`);
+  return triggerDownload(docBlob, `${baseName}.docx`, { autoRevokeMs: 0 });
 }
 
 // ─── TEXT / STRUCTURE MODE ───────────────────────────────────────────────────
@@ -174,7 +178,6 @@ async function convertPdfToWordImageMode(file, pdf, numPages, onProgress) {
 async function convertPdfToWordTextMode(file, pdf, numPages, onProgress) {
   onProgress('Extracting text and document structure from PDF...');
 
-  // Collect all structured content using extractStructuredContent approach per page
   const allPageLines = [];
 
   for (let pageNum = 1; pageNum <= numPages; pageNum++) {
@@ -184,18 +187,22 @@ async function convertPdfToWordTextMode(file, pdf, numPages, onProgress) {
     allPageLines.push({ pageNum, lines: pageLines, hasText: pageLines.length > 0 });
   }
 
-  // Classify lines to assign heading/bullet/body roles
-  const allFlatLines = [];
+  // Classify only pages that have extracted text lines
+  const allTextLines = [];
   for (const pg of allPageLines) {
-    // Stamp each line with its page number before flattening
-    for (const line of pg.lines) {
-      allFlatLines.push({ ...line, page: pg.pageNum });
+    if (pg.hasText) {
+      for (const line of pg.lines) {
+        allTextLines.push({ ...line, page: pg.pageNum });
+      }
     }
-    if (pg.pageNum < numPages) allFlatLines.push({ pageBreak: true, page: pg.pageNum });
   }
-  const classified = classifyLines(allFlatLines);
+  const classifiedLines = allTextLines.length > 0 ? classifyLines(allTextLines) : [];
+  const linesByPage = new Map();
+  for (const line of classifiedLines) {
+    if (!linesByPage.has(line.page)) linesByPage.set(line.page, []);
+    linesByPage.get(line.page).push(line);
+  }
 
-  // Build numbering definition for bullet + numbered lists
   const numberingConfig = {
     config: [
       {
@@ -232,20 +239,16 @@ async function convertPdfToWordTextMode(file, pdf, numPages, onProgress) {
   onProgress('Building editable Word document...');
   const children = [];
 
-  for (let i = 0; i < classified.length; i++) {
-    const line = classified[i];
-
-    // Page break
-    if (line.pageBreak) {
+  for (let idx = 0; idx < allPageLines.length; idx++) {
+    const pg = allPageLines[idx];
+    if (idx > 0) {
       children.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-      continue;
     }
 
-    // Scanned page fallback — image embed
-    const pg = allPageLines[line.page - 1];
-    if (pg && !pg.hasText) {
-      onProgress(`Page ${line.page} appears scanned — embedding image...`);
-      const { uint8Array, displayW, displayH } = await renderPageToImageBuffer(pdf, line.page);
+    if (!pg.hasText) {
+      // Scanned or image-only page inside a mixed PDF — embed full page image
+      onProgress(`Page ${pg.pageNum} appears scanned — embedding visual page...`);
+      const { uint8Array, displayW, displayH } = await renderPageToImageBuffer(pdf, pg.pageNum);
       children.push(
         new Paragraph({
           children: [
@@ -253,8 +256,8 @@ async function convertPdfToWordTextMode(file, pdf, numPages, onProgress) {
               type: 'png',
               data: uint8Array,
               transformation: {
-                width: displayW,
-                height: displayH,
+                width: Math.min(displayW, 624),
+                height: Math.round(displayH * Math.min(1, 624 / displayW)),
               },
             }),
           ],
@@ -263,13 +266,15 @@ async function convertPdfToWordTextMode(file, pdf, numPages, onProgress) {
       continue;
     }
 
-    const para = buildParagraph(line);
-    if (para) children.push(para);
+    const pageClassified = linesByPage.get(pg.pageNum) || [];
+    for (const line of pageClassified) {
+      const para = buildParagraph(line);
+      if (para) children.push(para);
+    }
   }
 
-  if (children.length === 0) {
-    // All pages are scanned / image-only — automatically switch to image mode
-    onProgress('No text found — this PDF appears to be scanned. Switching to image mode...');
+  if (allTextLines.length === 0) {
+    onProgress('No extractable text found — rendering high-res scanned pages into Word...');
     return await convertPdfToWordImageMode(file, pdf, numPages, onProgress);
   }
 
@@ -293,7 +298,7 @@ async function convertPdfToWordTextMode(file, pdf, numPages, onProgress) {
 
   const docBlob = await Packer.toBlob(doc);
   const baseName = (file.name || 'document').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9\-_ ]/gi, '_');
-  triggerDownload(docBlob, `${baseName}.docx`);
+  return triggerDownload(docBlob, `${baseName}.docx`, { autoRevokeMs: 0 });
 }
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────

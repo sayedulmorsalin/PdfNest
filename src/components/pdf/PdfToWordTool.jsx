@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FileUp, CheckCircle, AlertCircle, Loader, FileText, Image, AlignLeft } from 'lucide-react';
+import { FileUp, CheckCircle, AlertCircle, Loader, FileText, Image, AlignLeft, Download } from 'lucide-react';
 import { convertPdfToWord } from '../../utils/wordConverter';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
@@ -30,9 +30,18 @@ export default function PdfToWordTool() {
   const [status, setStatus] = useState({ type: null, message: '' });
   const [mode, setMode] = useState('text');
   const [isDragOver, setIsDragOver] = useState(false);
+  const [downloadInfo, setDownloadInfo] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+    };
+  }, [downloadInfo]);
 
   const selectFile = (uploaded) => {
     if (isPdfFile(uploaded)) {
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+      setDownloadInfo(null);
       setFile(uploaded);
       setStatus({ type: null, message: '' });
     } else if (uploaded) {
@@ -46,7 +55,10 @@ export default function PdfToWordTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFileChange = (e) => selectFile(e.target.files[0]);
+  const handleFileChange = (e) => {
+    selectFile(e.target.files[0]);
+    e.target.value = '';
+  };
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -63,7 +75,11 @@ export default function PdfToWordTool() {
     setStatus({ type: 'loading', message: 'Starting PDF to Word conversion...' });
 
     try {
-      await convertPdfToWord(file, msg => setStatus({ type: 'loading', message: msg }), mode);
+      const result = await convertPdfToWord(file, msg => setStatus({ type: 'loading', message: msg }), mode);
+      if (result?.url) {
+        if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+        setDownloadInfo({ url: result.url, name: result.fileName, size: result.size });
+      }
       setStatus({ type: 'success', message: '✅ Word document downloaded successfully!' });
     } catch (err) {
       console.error(err);
@@ -127,10 +143,16 @@ export default function PdfToWordTool() {
             </div>
           </div>
           <button
-            onClick={() => { setFile(null); setStatus({ type: null, message: '' }); }}
-            className="text-xs text-red-400 hover:text-red-300 hover:underline shrink-0"
+            type="button"
+            onClick={() => {
+              if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+              setDownloadInfo(null);
+              setFile(null);
+              setStatus({ type: null, message: '' });
+            }}
+            className="text-xs text-red-400 hover:text-red-300 hover:underline shrink-0 font-medium"
           >
-            Remove
+            Process another file
           </button>
         </div>
       )}
@@ -182,23 +204,36 @@ export default function PdfToWordTool() {
                 : 'Renders each page as a high-res image embedded into the Word document.'}
             </p>
           </div>
-          <button
-            onClick={handleConvert}
-            disabled={isLoading}
-            className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-primary/20 text-sm shrink-0 w-full sm:w-auto justify-center"
-          >
-            {isLoading ? (
-              <>
-                <Loader className="w-4 h-4 animate-spin" />
-                Converting...
-              </>
-            ) : (
-              <>
-                <FileUp className="w-4 h-4" />
-                Convert to Word
-              </>
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+            {downloadInfo && (
+              <a
+                href={downloadInfo.url}
+                download={downloadInfo.name}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Word ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
+              </a>
             )}
-          </button>
+            <button
+              type="button"
+              onClick={handleConvert}
+              disabled={isLoading}
+              className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-primary/20 text-sm shrink-0 justify-center"
+            >
+              {isLoading ? (
+                <>
+                  <Loader className="w-4 h-4 animate-spin" />
+                  Converting...
+                </>
+              ) : (
+                <>
+                  <FileUp className="w-4 h-4" />
+                  Convert to Word
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 

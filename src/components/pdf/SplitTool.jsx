@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import { Scissors, CheckCircle, AlertCircle, Loader, ShieldCheck } from 'lucide-react';
+import { Scissors, CheckCircle, AlertCircle, Loader, ShieldCheck, Download } from 'lucide-react';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
 function isPdfFile(f) {
@@ -13,9 +13,18 @@ export default function SplitTool() {
   const [range, setRange] = useState('');
   const [splitMode, setSplitMode] = useState('range'); // 'range' | 'all'
   const [status, setStatus] = useState({ type: null, message: '' });
+  const [downloadInfo, setDownloadInfo] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+    };
+  }, [downloadInfo]);
 
   const selectFile = (uploaded) => {
     if (isPdfFile(uploaded)) {
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+      setDownloadInfo(null);
       setFile(uploaded);
       setStatus({ type: null, message: '' });
     } else if (uploaded) {
@@ -29,7 +38,10 @@ export default function SplitTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFileChange = (e) => selectFile(e.target.files[0]);
+  const handleFileChange = (e) => {
+    selectFile(e.target.files[0]);
+    e.target.value = '';
+  };
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -81,7 +93,7 @@ export default function SplitTool() {
 
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const sourcePdf = await PDFDocument.load(arrayBuffer);
+      const sourcePdf = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
       const totalPages = sourcePdf.getPageCount();
 
       if (splitMode === 'range') {
@@ -102,22 +114,22 @@ export default function SplitTool() {
 
         const pdfBytes = await newPdf.save();
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        const outName = `split_${file.name}`;
+        if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
         const url = URL.createObjectURL(blob);
+        setDownloadInfo({ url, name: outName, size: blob.size });
+
         const link = document.createElement('a');
         link.href = url;
-        link.download = `split_${file.name}`;
+        link.download = outName;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
 
-        setStatus({ type: 'success', message: `✅ Successfully extracted ${pageIndices.length} page(s)!` });
+        setStatus({ type: 'success', message: `Successfully extracted ${pageIndices.length} page(s)!` });
       } else {
         // Split all pages into individual files
         setStatus({ type: 'loading', message: 'Generating individual PDF pages...' });
-        
-        // If there are many pages, let's zip them or trigger multiple downloads.
-        // For simplicity and since we installed JSZip, we can generate a ZIP file of all pages!
         const JSZip = (await import('jszip')).default;
         const zip = new JSZip();
 
@@ -130,16 +142,19 @@ export default function SplitTool() {
         }
 
         const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const outName = `split_pages_${file.name.replace(/\.pdf$/i, '')}.zip`;
+        if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
         const url = URL.createObjectURL(zipBlob);
+        setDownloadInfo({ url, name: outName, size: zipBlob.size });
+
         const link = document.createElement('a');
         link.href = url;
-        link.download = `split_pages_${file.name.replace(/\.pdf$/i, '')}.zip`;
+        link.download = outName;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
 
-        setStatus({ type: 'success', message: `✅ Successfully split ${totalPages} pages into a ZIP archive!` });
+        setStatus({ type: 'success', message: `Successfully split ${totalPages} pages into a ZIP archive!` });
       }
     } catch (err) {
       console.error(err);
@@ -193,10 +208,16 @@ export default function SplitTool() {
             </div>
           </div>
           <button
-            onClick={() => { setFile(null); setStatus({ type: null, message: '' }); }}
-            className="text-xs text-red-400 hover:underline"
+            type="button"
+            onClick={() => {
+              if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+              setDownloadInfo(null);
+              setFile(null);
+              setStatus({ type: null, message: '' });
+            }}
+            className="text-xs text-red-400 hover:underline font-medium"
           >
-            Remove file
+            Process another file
           </button>
         </div>
       )}
@@ -242,11 +263,22 @@ export default function SplitTool() {
             </div>
           )}
 
-          <div className="pt-2 flex justify-end">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+            {downloadInfo && (
+              <a
+                href={downloadInfo.url}
+                download={downloadInfo.name}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download {downloadInfo.name} ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
+              </a>
+            )}
             <button
+              type="button"
               onClick={handleSplit}
               disabled={status.type === 'loading'}
-              className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm"
+              className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm ml-auto"
             >
               <Scissors className="w-4 h-4" />
               Split PDF

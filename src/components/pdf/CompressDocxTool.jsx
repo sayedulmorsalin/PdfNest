@@ -59,7 +59,10 @@ export default function CompressDocxTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFileChange = (e) => setFileFromUpload(e.target.files[0]);
+  const handleFileChange = (e) => {
+    setFileFromUpload(e.target.files[0]);
+    e.target.value = '';
+  };
 
   const handleDrop = (e) => {
     e.preventDefault();

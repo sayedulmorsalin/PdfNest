@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { pdfjsLib, configurePdfWorker } from '../../utils/pdfWorker';
-import { Image, CheckCircle, AlertCircle, Loader, ShieldCheck } from 'lucide-react';
+import { Image, CheckCircle, AlertCircle, Loader, ShieldCheck, Download } from 'lucide-react';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
 function isPdfFile(f) {
@@ -12,9 +12,18 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
   const [file, setFile] = useState(null);
   const [format, setFormat] = useState(defaultFormat); // 'jpeg' | 'png'
   const [status, setStatus] = useState({ type: null, message: '' });
+  const [downloadInfo, setDownloadInfo] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+    };
+  }, [downloadInfo]);
 
   const selectFile = (uploaded) => {
     if (isPdfFile(uploaded)) {
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+      setDownloadInfo(null);
       setFile(uploaded);
       setStatus({ type: null, message: '' });
     } else if (uploaded) {
@@ -28,7 +37,10 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFileChange = (e) => selectFile(e.target.files[0]);
+  const handleFileChange = (e) => {
+    selectFile(e.target.files[0]);
+    e.target.value = '';
+  };
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -66,11 +78,13 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
         const scale = 2.0; // Render at 2x scale for higher quality images
         const viewport = page.getViewport({ scale });
 
-        // Render page to canvas
+        // Render page to white-backed canvas so transparent PDFs never become black in JPEG
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
         canvas.height = viewport.height;
         canvas.width = viewport.width;
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
 
         await page.render({
           canvasContext: context,
@@ -88,17 +102,19 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
 
       setStatus({ type: 'loading', message: 'Creating ZIP archive...' });
       const zipBlob = await zip.generateAsync({ type: 'blob' });
-      
+      const outName = `${file.name.replace(/\.pdf$/i, '')}_images.zip`;
+      if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
       const url = URL.createObjectURL(zipBlob);
+      setDownloadInfo({ url, name: outName, size: zipBlob.size });
+
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${file.name.replace(/\.pdf$/i, '')}_images.zip`;
+      link.download = outName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
 
-      setStatus({ type: 'success', message: `✅ Successfully converted ${numPages} pages to images (packaged in ZIP)!` });
+      setStatus({ type: 'success', message: `Successfully converted ${numPages} pages to images (packaged in ZIP)!` });
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', message: `❌ Error converting PDF: ${err.message}` });
@@ -151,10 +167,16 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
             </div>
           </div>
           <button
-            onClick={() => { setFile(null); setStatus({ type: null, message: '' }); }}
-            className="text-xs text-red-400 hover:underline"
+            type="button"
+            onClick={() => {
+              if (downloadInfo?.url) URL.revokeObjectURL(downloadInfo.url);
+              setDownloadInfo(null);
+              setFile(null);
+              setStatus({ type: null, message: '' });
+            }}
+            className="text-xs text-red-400 hover:underline font-medium"
           >
-            Remove file
+            Process another file
           </button>
         </div>
       )}
@@ -187,11 +209,22 @@ export default function PdfToJpgTool({ defaultFormat = 'jpeg' }) {
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+            {downloadInfo && (
+              <a
+                href={downloadInfo.url}
+                download={downloadInfo.name}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download {downloadInfo.name} ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
+              </a>
+            )}
             <button
+              type="button"
               onClick={handleConvert}
               disabled={status.type === 'loading'}
-              className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm"
+              className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm ml-auto"
             >
               <Image className="w-4 h-4" />
               Convert PDF to Images

@@ -9,6 +9,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   optimizeDeps: {
+    exclude: ['@docmentis/udoc-viewer'],
     include: ['jspdf', 'jszip', 'pdf-lib'],
   },
   server: {

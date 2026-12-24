@@ -1,9 +1,10 @@
 import { useSearchParams, Link } from 'react-router-dom';
-import { Zap, Merge, Scissors, FileDown, Download } from 'lucide-react';
+import { Zap, Merge, Scissors, FileDown, Download, PenTool } from 'lucide-react';
 import SEO, { buildFAQSchema } from '../components/SEO';
 import FAQSection from '../components/FAQSection';
 import RelatedTools from '../components/RelatedTools';
 
+import VisualPdfEditorTool from '../components/pdf/VisualPdfEditorTool';
 import MergeTool from '../components/pdf/MergeTool';
 import SplitTool from '../components/pdf/SplitTool';
 import CompressTool from '../components/pdf/CompressTool';
@@ -36,18 +37,19 @@ const faqs = [
 export default function PdfEditor() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const validTabs = ['converter', 'merger', 'splitter', 'compressor'];
-  const activeTab = tabParam && validTabs.includes(tabParam) ? tabParam : 'converter';
+  const validTabs = ['editor', 'converter', 'merger', 'splitter', 'compressor'];
+  const activeTab = tabParam && validTabs.includes(tabParam) ? tabParam : 'editor';
 
   const handleTabChange = (tabId) => {
     setSearchParams({ tab: tabId });
   };
 
   const tabs = [
-    { id: 'converter', name: 'PDF Converter', icon: Zap },
+    { id: 'editor', name: 'Visual PDF Editor', icon: PenTool },
     { id: 'merger', name: 'PDF Merger', icon: Merge },
     { id: 'splitter', name: 'PDF Splitter', icon: Scissors },
     { id: 'compressor', name: 'PDF Compressor', icon: FileDown },
+    { id: 'converter', name: 'PDF Converter', icon: Zap },
   ];
 
   const converterOptions = [
@@ -96,6 +98,7 @@ export default function PdfEditor() {
   );
 
   const tabComponents = {
+    editor: () => <VisualPdfEditorTool />,
     converter: renderConverterTab,
     merger: () => <MergeTool />,
     splitter: () => <SplitTool />,
@@ -145,19 +148,10 @@ export default function PdfEditor() {
               All-in-One PDF Editor
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Convert PDFs with <strong className="text-white">preserved formatting</strong> — headings, bullets, bold text and paragraph structure are kept intact. 100% browser-based, no uploads.
+              Add text, draw signatures, highlight, whiteout, rotate pages, merge, split, compress, and convert PDFs cleanly inside your browser. Zero uploads, zero watermarks.
             </p>
           </div>
         </section>
-
-        {/* Intro */}
-        {activeTab === 'converter' && (
-          <section className="px-4 py-8 border-b border-white/5">
-            <div className="max-w-4xl mx-auto text-center">
-              <p className="text-muted-foreground">Select one of our specialized tools below to begin your conversion.</p>
-            </div>
-          </section>
-        )}
 
         {/* Tabs */}
         <section className="px-4 py-12">

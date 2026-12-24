@@ -242,7 +242,7 @@ html.light body {
 }
 
 /* Adapt regular dark-mode headings/labels, EXCEPT inside filled colored buttons/badges */
-html.light .text-white:not(.keep-white):not(.bg-primary):not([class*="bg-primary/"]):not(.bg-blue-500):not(.bg-blue-600):not(.bg-orange-500):not(.bg-emerald-500):not(.bg-green-500):not(.bg-purple-500):not(.bg-red-500):not(.bg-rose-500) {
+html.light .text-white:not(.keep-white):not(.bg-primary):not([class*="bg-primary/"]):not(.bg-blue-500):not(.bg-blue-600):not(.bg-orange-500):not(.bg-orange-600):not(.bg-orange-700):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-emerald-700):not(.bg-green-500):not(.bg-green-600):not(.bg-purple-500):not(.bg-purple-600):not(.bg-indigo-600):not(.bg-red-500):not(.bg-red-600):not(.bg-rose-500):not(.bg-rose-600) {
   color: #0f172a;
 }
 html.light .bg-primary .text-white,
@@ -250,11 +250,20 @@ html.light .bg-primary span,
 html.light .bg-blue-500 span,
 html.light .bg-blue-600 span,
 html.light .bg-orange-500 span,
+html.light .bg-orange-600 span,
+html.light .bg-orange-700 span,
 html.light .bg-emerald-500 span,
+html.light .bg-emerald-600 span,
+html.light .bg-emerald-700 span,
 html.light .bg-green-500 span,
+html.light .bg-green-600 span,
 html.light .bg-purple-500 span,
+html.light .bg-purple-600 span,
+html.light .bg-indigo-600 span,
 html.light .bg-red-500 span,
+html.light .bg-red-600 span,
 html.light .bg-rose-500 span,
+html.light .bg-rose-600 span,
 html.light button.bg-primary,
 html.light a.bg-primary {
   color: #ffffff !important;

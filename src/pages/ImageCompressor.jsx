@@ -34,7 +34,6 @@ export default function ImageCompressor() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalImage, setOriginalImage] = useState(null);
   const [compressedImage, setCompressedImage] = useState(null);
-  const [compressedFile, setCompressedFile] = useState(null);
   const [quality, setQuality] = useState(0.8);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState(null);
@@ -60,7 +59,6 @@ export default function ImageCompressor() {
     setSelectedFile(file);
     setOriginalImage(origUrl);
     setCompressedImage(null);
-    setCompressedFile(null);
     setStats(null);
     setError('');
   };
@@ -81,6 +79,7 @@ export default function ImageCompressor() {
 
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (file) loadImageFile(file);
   };
 
@@ -105,7 +104,6 @@ export default function ImageCompressor() {
       const compressedObjectUrl = URL.createObjectURL(compressedFileResult);
       urlsRef.current.comp = compressedObjectUrl;
       setCompressedImage(compressedObjectUrl);
-      setCompressedFile(compressedFileResult);
       
       const originalSize = selectedFile.size;
       const compressedSize = compressedFileResult.size;
@@ -126,21 +124,20 @@ export default function ImageCompressor() {
   };
 
   const handleDownload = () => {
-    if (!compressedFile || !selectedFile) {
+    if (!compressedImage || !selectedFile) {
       setError('No compressed image available');
       return;
     }
-    
+
     const link = document.createElement('a');
-    const fileName = selectedFile.name.split('.')[0];
-    const extension = selectedFile.name.split('.').pop();
-    const url = URL.createObjectURL(compressedFile);
-    link.href = url;
-    link.download = `${fileName}_compressed.${extension}`;
+    const dotIdx = selectedFile.name.lastIndexOf('.');
+    const baseName = dotIdx > 0 ? selectedFile.name.slice(0, dotIdx) : selectedFile.name;
+    const extension = dotIdx > 0 ? selectedFile.name.slice(dotIdx + 1) : 'jpg';
+    link.href = compressedImage;
+    link.download = `${baseName}_compressed.${extension}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   const handleReset = () => {
@@ -150,7 +147,6 @@ export default function ImageCompressor() {
     setSelectedFile(null);
     setOriginalImage(null);
     setCompressedImage(null);
-    setCompressedFile(null);
     setStats(null);
     setError('');
     setQuality(0.8);
@@ -244,7 +240,7 @@ export default function ImageCompressor() {
             <button
               onClick={handleCompress}
               disabled={!selectedFile || loading}
-              className="w-full py-4 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-500/20"
+              className="w-full py-4 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20"
             >
               {loading ? (
                 <>

@@ -43,10 +43,9 @@ export async function tryServerConvert(file, endpoint, expectedExt, onProgress) 
     onProgress('Downloading converted file...');
     const blob = await response.blob();
     const baseName = (file.name || 'document').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9\-_ ]/gi, '_');
-    triggerDownload(blob, `${baseName}.${expectedExt}`);
-    return true;
+    return triggerDownload(blob, `${baseName}.${expectedExt}`, { autoRevokeMs: 0 });
   } catch (err) {
     console.warn(`[tryServerConvert] ${endpoint} offline, using browser engine:`, err.message);
-    return false;
+    return null;
   }
 }

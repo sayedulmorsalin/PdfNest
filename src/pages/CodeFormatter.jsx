@@ -87,26 +87,37 @@ export default function CodeFormatter() {
   };
 
   const minifyCode = () => {
+    if (!code.trim()) {
+      setError('Please enter code to minify.');
+      return;
+    }
+
     try {
       let minified = code;
-      
-      // Remove whitespace and comments
+
       if (language === 'javascript') {
         minified = code
           .replace(/\/\*[\s\S]*?\*\//g, '')
-          .replace(/\/\/.*/g, '')
+          .replace(/(^|\s)\/\/.*$/gm, '$1')
           .replace(/\s+/g, ' ')
           .trim();
       } else if (language === 'json') {
         const parsed = JSON.parse(code);
         minified = JSON.stringify(parsed);
-      } else if (language === 'css' || language === 'html') {
+      } else if (language === 'css') {
         minified = code
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .replace(/\s+/g, ' ')
+          .replace(/\s*([{}:;,])\s*/g, '$1')
+          .trim();
+      } else if (language === 'html') {
+        minified = code
+          .replace(/<!--[\s\S]*?-->/g, '')
+          .replace(/>\s+</g, '><')
+          .replace(/\s+/g, ' ')
           .trim();
       }
-      
+
       setCode(minified);
       setError('');
     } catch (e) {

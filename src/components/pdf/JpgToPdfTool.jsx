@@ -265,7 +265,7 @@ export default function JpgToPdfTool() {
             <ShieldCheck className="w-3 h-3" /> 100% In-Browser
           </span>
         </div>
-        <input type="file" multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(e) => addFiles(e.target.files)} className="hidden" />
+        <input type="file" multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} className="hidden" />
       </label>
 
       {/* Selected Images Grid & Controls */}

@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { FileUp, CheckCircle, AlertCircle, Loader, Presentation, X, RefreshCw } from 'lucide-react';
+import { FileUp, CheckCircle, AlertCircle, Loader, Presentation, X, RefreshCw, Download } from 'lucide-react';
 import { convertPptxToPdf } from '../../utils/pptxConverter';
 import { useFileTransfer } from '../../context/FileTransferContext';
 
@@ -9,50 +9,64 @@ export default function PptxToPdfTool() {
   const [status, setStatus] = useState({ type: null, message: '' });
   const [progress, setProgress] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [convertedUrl, setConvertedUrl] = useState(null);
+  const [downloadInfo, setDownloadInfo] = useState(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (downloadInfo?.url) window.URL.revokeObjectURL(downloadInfo.url);
+    };
+  }, [downloadInfo]);
 
   const isValidFile = (f) => {
     return f && f.size > 0 && (
       f.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
       f.name.toLowerCase().endsWith('.pptx') ||
-      f.name.toLowerCase().endsWith('.ppsx') ||
-      f.name.toLowerCase().endsWith('.ppt')
+      f.name.toLowerCase().endsWith('.ppsx')
     );
   };
+
+  const handleSelectFile = useCallback((uploaded) => {
+    if (!uploaded) return;
+    const lower = uploaded.name.toLowerCase();
+    if (lower.endsWith('.ppt') && !lower.endsWith('.pptx')) {
+      setStatus({
+        type: 'error',
+        message: 'Legacy binary .ppt files (PowerPoint 97-2003) are not supported directly in-browser. Open in PowerPoint or Google Slides -> Save As .pptx first.',
+      });
+      return;
+    }
+    if (isValidFile(uploaded)) {
+      setFile(uploaded);
+      setStatus({ type: null, message: '' });
+      setDownloadInfo((prev) => {
+        if (prev?.url) window.URL.revokeObjectURL(prev.url);
+        return null;
+      });
+      setProgress(0);
+    } else {
+      setStatus({ type: 'error', message: 'Please upload a valid, non-empty .pptx or .ppsx PowerPoint file.' });
+    }
+  }, []);
 
   useEffect(() => {
     const transferred = consumeTransferredFiles().find(isValidFile);
     if (transferred) {
-      setFile(transferred);
-      setStatus({ type: null, message: '' });
-      setConvertedUrl(null);
-      setProgress(0);
+      handleSelectFile(transferred);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleFileChange = (e) => {
-    const uploaded = e.target.files[0];
-    if (isValidFile(uploaded)) {
-      setFile(uploaded);
-      setStatus({ type: null, message: '' });
-      setConvertedUrl(null);
-      setProgress(0);
-    }
+    handleSelectFile(e.target.files[0]);
+    e.target.value = '';
   };
 
   const handleDrop = useCallback((e) => {
     e.preventDefault();
     setIsDragOver(false);
-    const uploaded = e.dataTransfer.files[0];
-    if (isValidFile(uploaded)) {
-      setFile(uploaded);
-      setStatus({ type: null, message: '' });
-      setConvertedUrl(null);
-      setProgress(0);
-    }
-  }, []);
+    handleSelectFile(e.dataTransfer.files[0]);
+  }, [handleSelectFile]);
 
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
@@ -68,10 +82,10 @@ export default function PptxToPdfTool() {
     setFile(null);
     setStatus({ type: null, message: '' });
     setProgress(0);
-    if (convertedUrl) {
-      window.URL.revokeObjectURL(convertedUrl);
+    if (downloadInfo?.url) {
+      window.URL.revokeObjectURL(downloadInfo.url);
     }
-    setConvertedUrl(null);
+    setDownloadInfo(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -85,9 +99,8 @@ export default function PptxToPdfTool() {
     setProgress(10);
 
     try {
-      await convertPptxToPdf(file, (msg) => {
+      const result = await convertPptxToPdf(file, (msg) => {
         setStatus({ type: 'loading', message: msg });
-        // Estimate progress from message
         if (msg.includes('Loading')) setProgress(20);
         else if (msg.includes('Rendering slide')) {
           const match = msg.match(/slide (\d+) of (\d+)/);
@@ -96,10 +109,13 @@ export default function PptxToPdfTool() {
             const total = parseInt(match[2]);
             setProgress(20 + Math.round((current / total) * 70));
           }
-        }
-        else if (msg.includes('Saving')) setProgress(95);
+        } else if (msg.includes('Saving') || msg.includes('Finalizing')) setProgress(95);
       });
 
+      if (result?.url) {
+        if (downloadInfo?.url) window.URL.revokeObjectURL(downloadInfo.url);
+        setDownloadInfo({ url: result.url, name: result.fileName, size: result.size });
+      }
       setProgress(100);
       setStatus({ type: 'success', message: 'Conversion complete! Your PDF has been downloaded.' });
     } catch (err) {
@@ -196,9 +212,20 @@ export default function PptxToPdfTool() {
 
       {/* Action Buttons */}
       {file && (
-        <div className="flex items-center gap-3 justify-end">
+        <div className="flex flex-wrap items-center gap-3 justify-end">
+          {downloadInfo && (
+            <a
+              href={downloadInfo.url}
+              download={downloadInfo.name}
+              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download PDF ({(downloadInfo.size / 1024).toFixed(0)} KB)</span>
+            </a>
+          )}
           {status.type === 'success' ? (
             <button
+              type="button"
               onClick={resetAll}
               className="flex items-center gap-2 px-5 py-3 bg-white/5 text-white font-medium rounded-xl hover:bg-white/10 transition-all text-sm cursor-pointer border border-white/10"
             >
@@ -207,6 +234,7 @@ export default function PptxToPdfTool() {
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleConvert}
               disabled={status.type === 'loading'}
               className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-lg shadow-primary/20 cursor-pointer text-sm"

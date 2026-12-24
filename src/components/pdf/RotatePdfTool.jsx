@@ -119,7 +119,7 @@ export default function RotatePdfTool() {
     setStatus({ type: 'loading', message: 'Applying lossless page rotations & saving PDF...' });
 
     try {
-      const srcDoc = await PDFDocument.load(fileBytesRef.current);
+      const srcDoc = await PDFDocument.load(fileBytesRef.current, { ignoreEncryption: true });
       const outDoc = await PDFDocument.create();
       const copied = await outDoc.copyPages(srcDoc, kept.map((p) => p.pageIndex));
 
@@ -210,7 +210,7 @@ export default function RotatePdfTool() {
               <ShieldCheck className="w-3 h-3" /> Lossless & In-Browser
             </span>
           </div>
-          <input type="file" accept=".pdf,application/pdf" onChange={(e) => loadPdfThumbnails(e.target.files[0])} className="hidden" />
+          <input type="file" accept=".pdf,application/pdf" onChange={(e) => { loadPdfThumbnails(e.target.files[0]); e.target.value = ''; }} className="hidden" />
         </label>
       ) : (
         <div className="space-y-6">
